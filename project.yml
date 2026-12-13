@@ -36,7 +36,10 @@ targets:
         excludes: ["Info*.plist", "Carrier5GScreen.swift"]
       - path: Core
         excludes: ["CarrierBundleStore.swift"]
-      - Resources
+      - path: Resources
+      - path: EmbeddedCarrier
+        type: folder
+        buildPhase: resources
       - path: vendor/ZIPFoundation/Sources/ZIPFoundation/Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:

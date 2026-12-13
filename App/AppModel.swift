@@ -317,6 +317,53 @@ final class AppModel: ObservableObject {
             }
         }
     }
+    /// 内置 CarrierLab 整包安装（AirIPCC 同款：能力层 + 国行显示层），不依赖 catalog 下载。
+    func installEmbedded(_ template: EmbeddedCarrierTemplate, line: SIMLine, showSA: Bool) {
+        guard let expectedDevice = device, receipt == nil, !receiptUnreadable,
+              begin("正在组装 CarrierLab 整包…") else { return }
+        verifiedReceipt = nil; verification = nil
+        let recordURL = receiptURL
+        worker.async {
+            var pending: InstallReceipt?
+            do {
+                let files = try EmbeddedCarrierLibrary.compose(template: template, showSA: showSA)
+                try PairingStore.withFile { pairing in
+                    let connection = try DeviceTransport(pairingURL: pairing)
+                    let current = try connection.snapshot()
+                    guard current.udid == expectedDevice.udid,
+                          let actualLine = current.lines.first(where: { $0.id == line.id }),
+                          actualLine.imsi == line.imsi, actualLine.iccid == line.iccid,
+                          let selector = actualLine.selector else {
+                        throw CarrierError.message("设备或 SIM 已变化，请重新读取本机信息。")
+                    }
+                    try connection.install(files: files, selector: selector) {
+                        let record = InstallReceipt(deviceHash: Self.hash(current.udid), selectorHash: Self.hash(selector),
+                                                    targetID: template.identifier, targetVersion: "73.0",
+                                                    previousID: actualLine.bundleID, previousVersion: actualLine.version,
+                                                    date: Date(), operation: "embeddedCarrierLab")
+                        try FileManager.default.createDirectory(at: recordURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        try JSONEncoder().encode(record).write(to: recordURL, options: [.atomic, .completeFileProtection])
+                        pending = record
+                    }
+                }
+                let sent = pending
+                DispatchQueue.main.async {
+                    self.receipt = sent
+                    self.finish("CarrierLab 整包已发送。重启 iPhone 后 5G 生效，关于本机仍显示原生运营商。")
+                    self.events.send(OperationEvent(title: template.displayName + " · 原生5G",
+                                                    detail: "CarrierLab 整包已发送 · 重启生效",
+                                                    date: Date(),
+                                                    context: sent.map { OperationContext(receipt: $0, line: line) }))
+                }
+            } catch {
+                let uncertain = pending
+                DispatchQueue.main.async {
+                    self.receipt = uncertain
+                    self.finish(uncertain == nil ? "安装未开始" : "结果未确认，请重启后检查", error: error)
+                }
+            }
+        }
+    }
     func showProfiles() {
         profilesNavigationID = UUID()
         selectedTab = .profiles

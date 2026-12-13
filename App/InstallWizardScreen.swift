@@ -1,0 +1,311 @@
+import SwiftUI
+import UIKit
+
+/// 安装配置：AirIPCC 式步骤二 / 三 / 四。
+/// 能力层用内置 CarrierLab，显示层用国行模板，整包交给 InstallationProxy。
+struct InstallWizardScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject private var loopback = LoopbackManager.shared
+
+    @ViewState private var card1PLMN = "46011"
+    @ViewState private var card1IMSI = ""
+    @ViewState private var card1Custom = "CarrierLab.bundle"
+
+    @ViewState private var card2Enabled = false
+    @ViewState private var card2PLMN = "46000"
+    @ViewState private var card2IMSI = ""
+    @ViewState private var card2Custom = "CMCC_cn.bundle"
+
+    @ViewState private var showSA = true
+    @ViewState private var targetSlot = 0
+    @ViewState private var confirm = false
+    @ViewState private var localError: String?
+
+    private var lines: [SIMLine] { model.device?.lines ?? [] }
+
+    private var template1: EmbeddedCarrierTemplate {
+        EmbeddedCarrierTemplate.matching(plmn: card1PLMN) ?? EmbeddedCarrierTemplate.all[0]
+    }
+    private var template2: EmbeddedCarrierTemplate {
+        EmbeddedCarrierTemplate.matching(plmn: card2PLMN) ?? EmbeddedCarrierTemplate.all[1]
+    }
+
+    private var targetTemplate: EmbeddedCarrierTemplate {
+        targetSlot == 1 ? template2 : template1
+    }
+
+    private var targetLine: SIMLine? {
+        guard !lines.isEmpty else { return nil }
+        if targetSlot == 1, lines.count > 1 { return lines[1] }
+        return lines[0]
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                channelSection
+                card1Section
+                card2Section
+                lockSection
+                advancedSection
+            }
+            .carrierScreen()
+            .navigationTitle("安装配置")
+            .navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("确认执行锁定？", isPresented: $confirm, titleVisibility: .visible) {
+                Button("执行锁定", role: .destructive) { run() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("将把 \(targetTemplate.displayName) 的 CarrierLab 整包写入 \(targetLine?.maskedIdentity ?? "当前 SIM")，重启后生效。")
+            }
+            .task {
+                await loopback.refresh()
+                if card1IMSI.isEmpty { card1IMSI = lines.first?.imsi ?? "" }
+                if card2IMSI.isEmpty, lines.count > 1 { card2IMSI = lines[1].imsi }
+            }
+        }
+    }
+
+    // MARK: 步骤一：通道
+
+    private var channelSection: some View {
+        Section {
+            HStack(spacing: 12) {
+                Image(systemName: loopback.statusSymbol)
+                    .font(.title3)
+                    .foregroundStyle(loopback.isConnected ? Color.green : Color.orange)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(loopback.statusText).font(.subheadline.weight(.semibold))
+                    Text("外部回环 · \(LoopbackManager.iface):\(LoopbackManager.devicePort)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if loopback.isConnected {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                }
+            }
+            Picker("回环模式", selection: $loopback.mode) {
+                ForEach(TunnelMode.allCases) { mode in Text(mode.title).tag(mode) }
+            }
+            .pickerStyle(.segmented)
+            HStack {
+                Button { Task { await loopback.start() } } label: {
+                    Label("一键连接", systemImage: "bolt.fill")
+                }
+                .buttonStyle(CarrierActionStyle())
+                .disabled(loopback.isTransitioning || loopback.isConnected)
+                Button { loopback.stop() } label: { Label("断开", systemImage: "xmark") }
+                    .buttonStyle(CarrierActionStyle(prominent: false))
+                    .disabled(!loopback.isConnected)
+            }
+            Button { model.connect() } label: { Label("读本机信息", systemImage: "iphone.and.arrow.forward") }
+                .buttonStyle(CarrierActionStyle(prominent: false))
+                .disabled(model.busy || !loopback.isConnected)
+            if let device = model.device {
+                Text("已连接 \(device.product) · \(device.version) · \(device.lines.count) 张卡")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("① 网络通道 · 外部回环")
+        } footer: {
+            Text("外部 LocalDevVPN 打通 \(LoopbackManager.iface):\(LoopbackManager.devicePort) 后，这里显示已连接。")
+        }
+    }
+
+    // MARK: 步骤二：卡一
+
+    private var card1Section: some View {
+        Section {
+            fieldRow("IMSI") {
+                TextField("46011xxxxxxxxxxx", text: $card1IMSI)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.system(.subheadline, design: .monospaced))
+            }
+            fieldRow("运营商") {
+                Picker("", selection: $card1PLMN) {
+                    ForEach(EmbeddedCarrierTemplate.all) { t in
+                        Text(t.plmn == "46011" ? "\(t.displayName) · CarrierLab(实验)" : t.displayName).tag(t.plmn)
+                    }
+                }
+                .labelsHidden()
+                .tint(.blue)
+            }
+            fieldRow("自定运营商") {
+                TextField("CarrierLab.bundle", text: $card1Custom)
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+            }
+            fieldRow("SIM 卡") {
+                Picker("", selection: $card1PLMN) {
+                    ForEach(EmbeddedCarrierTemplate.all) { t in
+                        Text("\(t.plmn) · \(t.displayName)").tag(t.plmn)
+                    }
+                }
+                .labelsHidden()
+                .tint(.blue)
+            }
+            HStack(spacing: 8) {
+                paramBox(template1.plmn)
+                paramBox("D74")
+                paramBox("73.0")
+            }
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            if lines.count > 1 {
+                Picker("写入卡槽", selection: $targetSlot) {
+                    Text("卡 1").tag(0)
+                    Text("卡 2").tag(1)
+                }
+                .pickerStyle(.segmented)
+            }
+        } header: {
+            Text("步骤二：卡一设置")
+        } footer: {
+            Text("运营商选择决定能力包与显示名；SIM 卡决定 SupportedSIMs 与国行模板。")
+        }
+    }
+
+    // MARK: 步骤三：卡二
+
+    private var card2Section: some View {
+        Section {
+            Toggle("启用卡二配置", isOn: $card2Enabled)
+            if card2Enabled {
+                fieldRow("IMSI2") {
+                    TextField("46000xxxxxxxxxxx", text: $card2IMSI)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .font(.system(.subheadline, design: .monospaced))
+                }
+                fieldRow("运营商") {
+                    Picker("", selection: $card2PLMN) {
+                        ForEach(EmbeddedCarrierTemplate.all) { t in
+                            Text(t.displayName).tag(t.plmn)
+                        }
+                    }
+                    .labelsHidden()
+                    .tint(.blue)
+                }
+                fieldRow("自定运营商") {
+                    TextField("CMCC_cn.bundle", text: $card2Custom)
+                        .multilineTextAlignment(.trailing)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                }
+                fieldRow("SIM 卡") {
+                    Picker("", selection: $card2PLMN) {
+                        ForEach(EmbeddedCarrierTemplate.all) { t in
+                            Text("\(t.plmn) · \(t.displayName)").tag(t.plmn)
+                        }
+                    }
+                    .labelsHidden()
+                    .tint(.blue)
+                }
+                HStack(spacing: 8) {
+                    paramBox(template2.plmn)
+                    paramBox("D74")
+                    paramBox("73.0")
+                }
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            }
+        } header: {
+            Text("步骤三：卡二设置（如有）")
+        } footer: {
+            Text("双卡逐张写入：本次先写选定卡槽，重启并验证后再切换另一张。")
+        }
+    }
+
+    // MARK: 步骤四：执行锁定
+
+    private var lockSection: some View {
+        Section {
+            Toggle("显示独立 5G 和 5G 语音选项", isOn: $showSA)
+            ValueRow(title: "目标运营商", value: "\(targetTemplate.displayName) · \(targetTemplate.plmn)")
+            ValueRow(title: "目标 SIM", value: targetLine?.maskedIdentity ?? "未读取")
+            ValueRow(title: "能力层", value: "CarrierLab · 5G SA / VoNR / IMS")
+            ValueRow(title: "显示层", value: "国行原生 · \(targetTemplate.displayName)")
+
+            if model.busy {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(model.status).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+
+            Button {
+                localError = nil
+                confirm = true
+            } label: {
+                Label("执行锁定", systemImage: "lock.shield.fill")
+            }
+            .buttonStyle(CarrierActionStyle())
+            .disabled(model.busy || targetLine == nil || !loopback.isConnected || model.receipt != nil)
+
+            if model.receipt != nil {
+                Label("已发送，重启 iPhone 后生效", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline).foregroundStyle(.green)
+                Button("我已重启 · 验证安装") { model.connect(restartConfirmed: true) }
+                    .buttonStyle(CarrierActionStyle(prominent: false))
+                    .disabled(model.busy)
+            }
+
+            if let error = localError ?? model.lastError {
+                Text(error).font(.caption).foregroundStyle(.red)
+            }
+        } header: {
+            Text("步骤四：点击执行锁定")
+        } footer: {
+            Text("整包安装：CarrierLab 提供 5G SA / VoNR / IMS 能力，国行文件覆盖显示层，「关于本机」仍是原生运营商。重启后解锁一次即生效。")
+        }
+    }
+
+    private var advancedSection: some View {
+        Section {
+            NavigationLink {
+                InstallationScreen()
+            } label: {
+                Label("高级 · 原有安装流程", systemImage: "slider.horizontal.3")
+            }
+            NavigationLink {
+                DiagnosticsScreen(diagnostics: model.diagnostics)
+            } label: {
+                Label("三层诊断", systemImage: "stethoscope")
+            }
+        } header: {
+            Text("工具")
+        }
+    }
+
+    // MARK: 组件
+
+    private func fieldRow<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack {
+            Text(title).font(.subheadline)
+            Spacer(minLength: 12)
+            content()
+        }
+    }
+
+    private func paramBox(_ value: String) -> some View {
+        Text(value)
+            .font(.system(.caption, design: .monospaced).weight(.semibold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color(uiColor: .separator).opacity(0.4), lineWidth: 0.5))
+    }
+
+    private func run() {
+        guard let line = targetLine else {
+            localError = "还没有读到 SIM，请先连接 iPhone。"
+            return
+        }
+        guard EmbeddedCarrierLibrary.isBundled else {
+            localError = "App 内缺少 CarrierLab 素材，请重新安装完整包。"
+            return
+        }
+        model.installEmbedded(targetTemplate, line: line, showSA: showSA)
+    }
+}
