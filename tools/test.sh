@@ -8,11 +8,17 @@ xcrun clang -fobjc-arc -fblocks -DCS_TELEPHONY_TESTING=1 -I App \
   App/TelephonyProbe.m Tests/TelephonyProbeTests.m -framework Foundation -o build/tests/telephony-probe-tests
 build/tests/telephony-probe-tests
 xcrun clang -fobjc-arc -fblocks -c App/TelephonyProbe.m -o build/tests/telephony-probe.o
+# Hotd0gShim.h lives in Core/ and is imported by the bridging header; compile its
+# implementation so Core/Hotd0gBridge.swift (part of Core/*.swift) links cleanly.
+xcrun clang -fobjc-arc -fblocks -c Core/Hotd0gShim.m -I Core -o build/tests/hotd0g-shim.o
 xcrun momc Resources/Library.xcdatamodeld build/tests/Library.momd
 xcrun swiftc -parse-as-library -swift-version 5 -module-cache-path build/ModuleCache \
-  -import-objc-header App/CarrierSelector-Bridging-Header.h build/tests/telephony-probe.o \
+  -I Core \
+  -import-objc-header App/CarrierSelector-Bridging-Header.h \
+  build/tests/telephony-probe.o build/tests/hotd0g-shim.o \
   Core/*.swift App/LibraryStore.swift App/DirectTelephonyModel.swift \
-  Tests/TestRunner.swift Tests/DiagnosticsTests.swift Tests/DirectTelephonyModelTests.swift Tests/WorkflowTests.swift Tests/ProfileToolsTests.swift -o build/tests/carrier-tests
+  Tests/TestRunner.swift Tests/DiagnosticsTests.swift Tests/DirectTelephonyModelTests.swift Tests/WorkflowTests.swift Tests/ProfileToolsTests.swift \
+  -framework Foundation -Xlinker -undefined -Xlinker dynamic_lookup -o build/tests/carrier-tests
 fixture_file=$(mktemp "$PWD/build/tests/download-url.XXXXXX")
 python3 Tests/download_fixture.py "$fixture_file" &
 fixture_pid=$!
