@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Optional settings screen for the device route (10.7.0.1:49152).
+/// Settings screen for the external device route (10.7.0.1:49152).
 ///
-/// The route can come from the in-app TunnelProv extension or from an external VPN
-/// (LocalDevVPN / Shadowrocket / Surge). iOS permits only one VPN at a time, so the user
-/// picks a mode: auto (reuse whatever is up), builtin-only, or external-only. Every
-/// connection attempt resolves through LoopbackManager.ensureRoute().
+/// This build is external-loopback-only. The route is provided by an external VPN
+/// (LocalDevVPN / Shadowrocket / Surge) that maps 10.7.0.1/32 to the App; the in-app
+/// TunnelProv packet-tunnel extension has been removed. Every connection attempt
+/// resolves through LoopbackManager.ensureRoute(), which only probes the route and
+/// never installs or starts a VPN configuration.
 struct LoopbackScreen: View {
     @ObservedObject private var loopback = LoopbackManager.shared
 
@@ -16,7 +17,7 @@ struct LoopbackScreen: View {
                     HStack(spacing: 12) {
                         Image(systemName: loopback.statusSymbol)
                             .font(.title2)
-                            .foregroundStyle(loopback.isConnected ? .green : CarrierStyle.accent)
+                            .foregroundStyle(loopback.isConnected ? Color.green : CarrierStyle.accent)
                             .frame(width: 46, height: 46)
                             .background((loopback.isConnected ? Color.green : CarrierStyle.accent).opacity(0.10),
                                         in: RoundedRectangle(cornerRadius: 14))
@@ -25,22 +26,10 @@ struct LoopbackScreen: View {
                             Text(loopback.statusText).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                    Picker("隧道来源", selection: $loopback.mode) {
-                        ForEach(TunnelMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    Text(loopback.mode.detail)
-                        .font(.caption).foregroundStyle(.secondary)
                     HStack {
                         Text("当前生效").font(.subheadline).foregroundStyle(.secondary)
                         Spacer()
                         Text(loopback.activeRoute).font(.subheadline.weight(.semibold))
-                    }
-                    if loopback.mode != .external {
-                        Toggle("内置隧道", isOn: tunnelBinding)
-                            .disabled(loopback.busy)
                     }
                     if loopback.isTransitioning || loopback.busy {
                         ProgressView().tint(CarrierStyle.accent)
@@ -51,14 +40,13 @@ struct LoopbackScreen: View {
                 }
                 .padding(.vertical, 4)
             } footer: {
-                Text("自动：先复用已连通的隧道，连不上再启动内置扩展。外部：完全不碰内置隧道，用你已连好的 LocalDevVPN 等工具。iOS 同时只允许一条 VPN，两者不能并存。")
+                Text("本版本只使用外部回环：先打开 LocalDevVPN，或让代理工具提供 10.7.0.1/32 回环。App 不会启动任何内置 VPN。")
             }
 
             Section("隧道参数") {
                 ValueRow(title: "接口地址", value: LoopbackManager.iface + "/32")
                 ValueRow(title: "对端地址", value: LoopbackManager.peer + "/32")
                 ValueRow(title: "设备端口", value: String(LoopbackManager.devicePort))
-                ValueRow(title: "扩展标识", value: LoopbackManager.providerBundleIdentifier)
             }
 
             Section {
@@ -80,15 +68,6 @@ struct LoopbackScreen: View {
                     Text(result).font(.subheadline).foregroundStyle(.secondary)
                 }
 
-                if loopback.mode != .external {
-                    Button {
-                        Task { await loopback.reinstall() }
-                    } label: {
-                        Label("重装内置隧道配置", systemImage: "arrow.clockwise")
-                    }
-                    .disabled(loopback.busy)
-                }
-
                 if let url = URL(string: "App-Prefs:root=General&path=VPN") {
                     Link(destination: url) {
                         Label("打开系统 VPN 设置", systemImage: "gear")
@@ -97,32 +76,14 @@ struct LoopbackScreen: View {
             } header: {
                 Text("诊断")
             } footer: {
-                Text("连通性检测只是向设备端口做一次 TCP 握手，不发送任何配对数据。它会先按你选的模式确保路由可用。")
-            }
-
-            Section {
-                NavigationLink {
-                    Carrier5GScreen()
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Label("5G 配置重载", systemImage: "antenna.radiowaves.left.and.right")
-                            .font(.headline)
-                        Text("写入运营商覆盖包，让基带按新的能力位重读配置")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("运营商配置")
-            } footer: {
-                Text("这一步和回环是两条线：回环负责让 App 连上设备，5G 配置负责让基带换一套运营商参数。")
+                Text("连通性检测只是向设备端口做一次 TCP 握手，不发送任何配对数据，也不改动你的 VPN 配置。")
             }
 
             Section("说明") {
                 Text("""
-                • 内置隧道由本 App 的 TunnelProv 扩展提供，签名必须带 NetworkExtension（packet-tunnel-provider）权限，普通免费 Apple ID 签不出来。
-                • 内置签名失败时，切到「外部」模式：先打开 LocalDevVPN，或在 Shadowrocket / Surge / Loon 里加入 10.7.0.1/32 回环，App 就走那条路，不会再尝试拉起内置扩展。
-                • 「自动」模式先探测已有隧道，探测不到才启动内置扩展；这是默认选项。
-                • iOS 同时只允许一条 VPN，内置与外部不能同时连。
+                • 本版本已移除内置隧道扩展：免费 Apple ID 签不出 NetworkExtension（packet-tunnel-provider）权限，内置扩展还会抢占 iOS 唯一的 VPN 通道、造成卡顿。
+                • 请用外部回环：先打开 LocalDevVPN，或在 Shadowrocket / Surge / Loon 里加入 10.7.0.1/32 回环，App 就走那条路。
+                • iOS 同时只允许一条 VPN；本 App 不再安装或启动任何 VPN 配置，不会与你已有的外部 VPN 冲突。
                 """)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -132,27 +93,11 @@ struct LoopbackScreen: View {
         .navigationTitle("回环与隧道")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            // Poll instead of trusting notifications alone: the status of a freshly saved
-            // profile only settles a moment after the profile is installed.
+            // Poll so the route status stays current without trusting notifications alone.
             while !Task.isCancelled {
                 await loopback.refresh()
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
         }
-    }
-
-    private var tunnelBinding: Binding<Bool> {
-        Binding(
-            get: { loopback.isConnected },
-            set: { wantsOn in
-                Task {
-                    if wantsOn {
-                        _ = await loopback.ensureStarted()
-                    } else {
-                        loopback.stop()
-                    }
-                }
-            }
-        )
     }
 }

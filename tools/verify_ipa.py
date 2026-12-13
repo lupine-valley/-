@@ -55,16 +55,9 @@ def main(path):
         native = json.loads(archive.read(prefix + "native-profiles.json"))
         assert native['families'] and set(native['supportedSIMs']) == {p['path'] for p in profiles}, "Missing stock profile mapping"
         assert json.loads(archive.read(prefix + "models.json")), "Missing supported models"
-        # Loopback extension and the host wiring that starts it.
-        ext = prefix + "PlugIns/TunnelProv.appex/"
-        assert ext + "Info.plist" in names, "Missing TunnelProv.appex"
-        ext_info = plistlib.loads(archive.read(ext + "Info.plist"))
-        assert ext_info["CFBundleIdentifier"] == "dev.carrierselector.ios.TunnelProv", "Extension bundle id mismatch"
-        assert ext_info["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.networkextension.packet-tunnel", \
-            "Extension is not a packet tunnel"
-        ext_exe = archive.read(ext + ext_info["CFBundleExecutable"])
-        assert b"PacketTunnelProvider" in ext_exe, "Extension binary lacks the provider class"
-        assert b"dev.carrierselector.ios.TunnelProv" in executable, "Host app never references the tunnel extension"
+        # External-loopback-only build: no embedded VPN extension, so a free Apple ID can sign.
+        assert not any(name.startswith(prefix + "PlugIns/") for name in names), \
+            "External-loopback build must not embed a packet-tunnel extension"
         assert any(name.startswith(prefix + "zh-Hans.lproj/") for name in names), "Missing zh-Hans localization"
         print("IPA verified: physical arm64 iOS 26.0+, matching Info.plist and Mach-O, resources present")
 

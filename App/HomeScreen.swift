@@ -195,9 +195,6 @@ struct HomeScreen: View {
             Button { showForceFlash = true } label: {
                 Label("强刷模式（高级）", systemImage: "bolt.horizontal.circle")
             }
-            NavigationLink { Carrier5GScreen() } label: {
-                Label("5G 配置重载", systemImage: "waveform.path.ecg")
-            }
             NavigationLink { DiagnosticsScreen(diagnostics: model.diagnostics) } label: {
                 Label("三层诊断", systemImage: "stethoscope")
             }

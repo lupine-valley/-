@@ -15,15 +15,12 @@ test -d "$app_path/Library.momd"
 mkdir -p "$app_path/zh-Hans.lproj"
 cp Resources/zh-Hans.lproj/Localizable.strings "$app_path/zh-Hans.lproj/Localizable.strings"
 test -s "$app_path/zh-Hans.lproj/Localizable.strings"
-test -d "$app_path/PlugIns/TunnelProv.appex"
-test -f "$app_path/PlugIns/TunnelProv.appex/TunnelProv"
-python3 - "$app_path/PlugIns/TunnelProv.appex/Info.plist" <<'PY'
-import plistlib, sys
-info = plistlib.loads(open(sys.argv[1], "rb").read())
-assert info["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.networkextension.packet-tunnel"
-assert info["CFBundleIdentifier"] == "dev.carrierselector.ios.TunnelProv"
-print("TunnelProv.appex present and correctly declared")
-PY
+# External-loopback-only build: the in-app TunnelProv packet-tunnel extension was removed.
+# Assert no VPN extension is embedded so a free Apple ID can sign the app.
+if [ -d "$app_path/PlugIns" ]; then
+  echo "Unexpected PlugIns directory: external-loopback build must embed no extension" >&2
+  exit 1
+fi
 package_dir=$(mktemp -d "$PWD/build/package.XXXXXX")
 trap 'rm -rf "$package_dir"' EXIT
 mkdir -p "$package_dir/Payload"
