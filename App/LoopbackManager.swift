@@ -41,8 +41,11 @@ final class LoopbackManager: ObservableObject {
             Task { @MainActor in
                 guard let self, connection === self.manager?.connection else { return }
                 self.status = connection.status
-                if connection.status == .disconnected, let error = connection.error {
-                    self.lastError = error.localizedDescription
+                // iOS 26 removed NEVPNConnection.error. The concrete disconnect error
+                // is now delivered via fetchLastDisconnectError(completionHandler:);
+                // surface the status here and let probe()/diagnostics report details.
+                if connection.status == .disconnected {
+                    self.lastError = "隧道已断开"
                 }
             }
         }
@@ -109,14 +112,15 @@ final class LoopbackManager: ObservableObject {
                 target.isEnabled = true
                 try await Self.save(target)
             }
-            target.connection.startVPNTunnel()
+            // startVPNTunnel() is throwing as of iOS 26.
+            try target.connection.startVPNTunnel()
             // Wait briefly for the handshake so the caller can connect right away.
             for _ in 0..<20 {
                 if target.connection.status == .connected { break }
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }
             status = target.connection.status
-            lastError = target.connection.error?.localizedDescription
+            if status != .connected { lastError = "隧道未能在超时内连接" }
             return target.connection.status == .connected
         } catch {
             lastError = error.localizedDescription
@@ -136,8 +140,13 @@ final class LoopbackManager: ObservableObject {
         busy = true
         defer { busy = false }
         do {
-            if let existing = try await installedManager(createIfMissing: false) {
+            // installedManager(createIfMissing: false) throws .notInstalled when absent
+            // and returns a non-optional manager otherwise.
+            do {
+                let existing = try await installedManager(createIfMissing: false)
                 try await Self.remove(existing)
+            } catch LoopbackError.notInstalled {
+                // Nothing installed to remove — fine.
             }
             manager = nil
             installed = false
