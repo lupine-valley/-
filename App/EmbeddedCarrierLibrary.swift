@@ -82,10 +82,10 @@ enum EmbeddedCarrierLibrary {
             throw EmbeddedCarrierError.unreadable("CarrierLab.ipcc")
         }
 
-        guard var carrier = plistDict(files["carrier.plist"]) else {
+        guard let carrier = plistDict(files["carrier.plist"]) else {
             throw EmbeddedCarrierError.unreadable("CarrierLab/carrier.plist")
         }
-        guard let native = plistDict(Data(contentsOf: templatePlist)) else {
+        guard let native = plistDict(try? Data(contentsOf: templatePlist)) else {
             throw EmbeddedCarrierError.unreadable("\(template.plmn).plist")
         }
 
