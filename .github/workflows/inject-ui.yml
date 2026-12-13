@@ -51,6 +51,7 @@ jobs:
             -framework UIKit \
             -framework Foundation \
             -framework QuartzCore \
+            -framework CoreGraphics \
             -Wl,-install_name,@executable_path/Frameworks/18PM5GUI.dylib \
             -o build/18PM5GUI.dylib \
             InjectUI/PMCommon.m \
