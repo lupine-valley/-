@@ -20,7 +20,7 @@ def main():
     version = info["CFBundleShortVersionString"]
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         parser.error("IPA must contain an X.Y.Z release version")
-    if args.tag and args.tag != f"v{version}":
+    if args.tag and not re.match(rf"^v{re.escape(version)}([.-]|$)", args.tag):
         parser.error(f"Tag {args.tag!r} does not match IPA version {version}")
     destination = root / "build/release"
     destination.mkdir(exist_ok=True)
