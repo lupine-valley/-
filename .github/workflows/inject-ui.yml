@@ -1,0 +1,102 @@
+name: Inject UI Layer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'InjectUI/**'
+      - 'tools/inject_dylib.py'
+      - '.github/workflows/inject-ui.yml'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Build UI dylib and package IPA
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Unpack base IPA (user's localized 18PM5G 2.0)
+        run: |
+          rm -rf work && mkdir -p work
+          unzip -q Base/18PM5G-2.0-base.zip -d work
+          ls -la work/Payload/CarrierSelector.app | head -20
+          file work/Payload/CarrierSelector.app/CarrierSelector
+
+      - name: Compile injected UI dylib
+        run: |
+          mkdir -p build
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "SDK=$SDK"
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -dynamiclib \
+            -fobjc-arc \
+            -O2 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=16.0 \
+            -framework UIKit \
+            -framework Foundation \
+            -framework QuartzCore \
+            -Wl,-install_name,@executable_path/Frameworks/18PM5GUI.dylib \
+            -o build/18PM5GUI.dylib \
+            InjectUI/PMCommon.m \
+            InjectUI/PMHomeViewController.m \
+            InjectUI/PMWizardViewController.m \
+            InjectUI/PMForceViewController.m \
+            InjectUI/PMInject.m
+          file build/18PM5GUI.dylib
+          otool -L build/18PM5GUI.dylib | head -12
+          ls -la build/18PM5GUI.dylib
+
+      - name: Inject into app binary
+        run: |
+          pip3 install --quiet "lief==0.15.1" || pip3 install --quiet lief
+          python3 -c "import lief; print('lief', getattr(lief,'__version__','?'))"
+          APP=work/Payload/CarrierSelector.app
+          mkdir -p "$APP/Frameworks"
+          cp build/18PM5GUI.dylib "$APP/Frameworks/18PM5GUI.dylib"
+          python3 tools/inject_dylib.py "$APP/CarrierSelector" "@executable_path/Frameworks/18PM5GUI.dylib"
+          otool -L "$APP/CarrierSelector" | grep -i 18PM5GUI
+
+      - name: Ad-hoc sign (best effort)
+        run: |
+          if brew install ldid >/dev/null 2>&1 || command -v ldid >/dev/null; then
+            APP=work/Payload/CarrierSelector.app
+            ldid -S "$APP/Frameworks/18PM5GUI.dylib" || true
+            ldid -S "$APP/CarrierSelector" || true
+            echo "ldid signed"
+          else
+            echo "ldid unavailable, leaving unsigned for sideload tool"
+          fi
+
+      - name: Package IPA and verify
+        run: |
+          cd work
+          zip -qry ../build/18PM5G-2.0-UI叠加版-unsigned.ipa Payload
+          cd ..
+          python3 tools/verify_injected.py "build/18PM5G-2.0-UI叠加版-unsigned.ipa"
+          shasum -a 256 "build/18PM5G-2.0-UI叠加版-unsigned.ipa" | tee build/SHA256SUMS.txt
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: 18PM5G-UI-injected
+          path: |
+            build/18PM5G-2.0-UI叠加版-unsigned.ipa
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
