@@ -2,11 +2,11 @@ import UIKit
 import CryptoKit
 import Combine
 
-enum AppTab: Hashable { case installation, profiles, help }
+enum AppTab: Hashable { case home, installation, profiles, help }
 
 final class AppModel: ObservableObject {
     static let shared = AppModel()
-    @Published var selectedTab: AppTab = .installation
+    @Published var selectedTab: AppTab = .home
     @Published private(set) var profilesNavigationID = UUID()
     @Published private(set) var installationNavigationID = UUID()
     @Published private(set) var selectedProfile: CarrierProfile?

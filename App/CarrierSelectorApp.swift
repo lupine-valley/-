@@ -12,6 +12,7 @@ struct CarrierSelectorApp: App {
     var body: some Scene {
         WindowGroup {
             TabView(selection: $model.selectedTab) {
+                HomeScreen().tabItem { Label("一键", systemImage: "bolt.fill") }.tag(AppTab.home)
                 InstallationScreen().id(model.installationNavigationID).tabItem { Label("Установка", systemImage: "simcard") }.tag(AppTab.installation)
                 ProfilesScreen().id(model.profilesNavigationID).tabItem { Label("Профили", systemImage: "square.grid.2x2") }.tag(AppTab.profiles)
                 GuideScreen().tabItem { Label("Помощь", systemImage: "questionmark.circle") }.tag(AppTab.help)
