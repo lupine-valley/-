@@ -147,7 +147,7 @@ struct HomeScreen: View {
         } header: {
             Text("④ 原生 5G · 国内四网")
         } footer: {
-            Text("能力层全开（5G SA / VoNR / 免授权 VoWiFi），显示层保持原生运营商。刷入后用官方链路安装，重启生效。")
+            Text("刷入 CarrierLab 能力内核（5G SA / VoNR / IMS 全开）+ 国行原生文件覆盖显示层：5G 上网走 CarrierLab，「关于本机」仍显示原生运营商。官方链路整包安装，重启生效。")
         }
     }
 
@@ -315,7 +315,7 @@ struct FlashWizardView: View {
             if model.busy {
                 ProgressView(model.status)
             } else {
-                Label("能力层全开 · 显示层保持原生", systemImage: "checkmark.shield")
+                Label("CarrierLab 5G SA/VoNR 全开 · 国行原生显示", systemImage: "checkmark.shield")
                 ValueRow(title: "目标包", value: profile?.name ?? "—")
                 ValueRow(title: "写入 SIM", value: targetLines.first(where: { $0.id == lineID })?.maskedIdentity ?? "—")
                 Button("开始刷入", role: .destructive) { confirmFlash = true }
