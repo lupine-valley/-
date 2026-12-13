@@ -13,7 +13,6 @@ struct InstallationScreen: View {
                     OverviewHero(hasPairing: model.hasPairing, device: model.device)
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
-                LoopbackStepCard()
                 if !downloadInBar || model.downloadRetryAvailable { CatalogDownloadSection() }
                 if model.busy && model.downloadProgress == nil {
                     Section { ProgressView(model.status) }
@@ -62,7 +61,12 @@ struct InstallationScreen: View {
                 Section {
                     NavigationLink { ServiceCheckGuide() } label: { Label("Как проверить связь", systemImage: "checklist") }
                     Button { connection = true } label: { Label("Настройки подключения", systemImage: "link") }
+                    NavigationLink { LoopbackScreen() } label: {
+                        Label(LoopbackManager.shared.mode.title, systemImage: "shield.lefthalf.filled")
+                    }
                     NavigationLink { HistoryScreen() } label: { Label("История операций", systemImage: "clock") }
+                } footer: {
+                    Text("回环隧道是可选的：内置扩展签名失败时，可改用外部 LocalDevVPN 等工具提供的 10.7.0.1 回环。")
                 }
                 CreditsSection()
             }
@@ -126,7 +130,7 @@ struct InstallationScreen: View {
                 Label("iPhone подключён · iOS \(device.version)", systemImage: "checkmark.circle")
                     .font(.subheadline).foregroundStyle(.secondary)
             } else {
-                StepHeading(number: "2", title: "Подключите iPhone", detail: "Включите Wi-Fi и LocalDevVPN, чтобы прочитать SIM и текущий профиль.")
+                StepHeading(number: "1", title: "Подключите iPhone", detail: "Включите Wi-Fi и туннель (внутренний или внешний), чтобы прочитать SIM и текущий профиль.")
                 if let profile = model.selectedProfile {
                     Text("Выбран профиль: \(profile.displayName) · \(profile.version)").font(.subheadline)
                 }
@@ -142,7 +146,7 @@ struct InstallationScreen: View {
     private var selection: some View {
         Group {
             Section {
-                StepHeading(number: "3", title: "Выберите SIM", detail: "Профиль изменится только для этой линии.")
+                StepHeading(number: "2", title: "Выберите SIM", detail: "Профиль изменится только для этой линии.")
                 if let device = model.device, !device.lines.isEmpty {
                     Picker("SIM", selection: Binding(get: { model.selectedLine?.id ?? "" }, set: { model.selectLine($0) })) {
                         if model.selectedLine == nil { Text("Выберите SIM").tag("") }
@@ -153,7 +157,7 @@ struct InstallationScreen: View {
                 }
             }
             Section {
-                StepHeading(number: "4", title: "Выберите профиль", detail: "В каталоге можно посмотреть настройки и подборку для российских операторов.")
+                StepHeading(number: "3", title: "Выберите профиль", detail: "В каталоге можно посмотреть настройки и подборку для российских операторов.")
                 if let profile = model.selectedProfile {
                     NavigationLink { ProfileDetail(profile: profile) } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -175,7 +179,7 @@ struct InstallationScreen: View {
             }
             if model.selectedProfile != nil {
                 Section {
-                    StepHeading(number: "5", title: "Установите и перезагрузите", detail: "Оставьте LocalDevVPN включённым. Не закрывайте приложение во время отправки.")
+                    StepHeading(number: "4", title: "Установите и перезагрузите", detail: "Не закрывайте приложение во время отправки.")
                     if let blocker = model.installationBlocker {
                         Text(blocker).font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -190,7 +194,7 @@ struct InstallationScreen: View {
                 Label(result.title, systemImage: "exclamationmark.circle").font(.title3.bold())
                 Text(result.guidance).font(.subheadline).foregroundStyle(.secondary)
             } else {
-                StepHeading(number: "5", title: "Перезагрузите и проверьте", detail: "Отправка ещё не подтверждает, что профиль применился.")
+                StepHeading(number: "4", title: "Перезагрузите и проверьте", detail: "Отправка ещё не подтверждает, что профиль применился.")
                 Text("1. Перезагрузите iPhone вручную.\n2. Снова включите LocalDevVPN.\n3. Вернитесь сюда и проверьте установку.")
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }

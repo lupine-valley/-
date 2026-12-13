@@ -17,7 +17,11 @@
 
 - 接口 `10.7.0.1/32`，对端 `10.7.0.2/32`，MTU 1400，前缀被限制在 /24–/32（写更宽会把真实流量吸进隧道）。
 - 扩展不推 DNS，避免回环变成系统解析器。
-- 主机侧 `LoopbackManager` 负责保存/启动/停止这份配置，`AppModel.connect` 在连接前先 `ensureStarted`，所以不会再有“一直转圈”的状态。
+- 主机侧 `LoopbackManager` 负责这份配置。连接前统一走 `ensureRoute()`，按用户选的隧道模式决策：
+  - **自动（默认）**：先探测 `10.7.0.1:49152` 是否已连通——若外部 LocalDevVPN/代理工具已把 `10.7.0.1/32` 回环起来，直接复用，不碰内置扩展；探测不到才启动内置。
+  - **内置**：只用 `TunnelProv.appex`，行为同旧版。
+  - **外部**：只探测已有路由，**绝不保存/启动内置扩展**。iOS 同时只允许一条 VPN，这个模式保证内置扩展不会挤掉你已连好的外部隧道。
+- 模式选择持久化在 `UserDefaults`，入口在「安装」页底部的隧道设置项（不再是强制第一步）。内置扩展签名失败时切到「外部」即可。
 
 ## 二、5G 是怎么实现的
 
@@ -51,8 +55,8 @@ CommCenter 重读 → 基带按新参数注册
 
 ## 三、两个硬前提
 
-1. **扩展签名必须带 `NetworkExtension` → `packet-tunnel-provider`**。付费开发者账号，或者 TrollStore / 越狱用 ldid 注入 entitlements。普通免费 Apple ID 签不出这一项，扩展不会被系统拉起。
-2. **hotd0g 通道需要平台权限**。它通过 `com.apple.siri.VoiceShortcuts.xpc` 拿沙盒扩展，普通 sideload 签名连不上这个 XPC 服务（界面里会直接显示“连不上系统服务”）。实测可用路径：TrollStore 安装，或越狱环境。
+1. **隧道二选一即可**。内置 `TunnelProv.appex` 的签名必须带 `NetworkExtension` → `packet-tunnel-provider`（付费账号，或 TrollStore / 越狱 ldid 注入；免费 Apple ID 签不出来）。若内置签名失败，把隧道模式切到「外部」：先连好 LocalDevVPN，或在 Shadowrocket / Surge / Loon 里加入 `10.7.0.1/32` 回环，App 就走那条路，不会再尝试拉起内置扩展。回环层只要求「有任意一条到 10.7.0.1 的路由」，不挑来源。
+2. **hotd0g 通道需要平台权限**。它通过 `com.apple.siri.VoiceShortcuts.xpc` 拿沙盒扩展，普通 sideload 签名连不上这个 XPC 服务（界面里会直接显示“连不上系统服务”）。实测可用路径：TrollStore 安装，或越狱环境。注意：hotd0g 只影响 5G 配置重载那一层，**与回环 VPN 无关**——外部隧道模式下 5G 重载仍可能因 hotd0g 权限不足而不可用，但读 SIM / 装配置等基础功能正常。
 
 覆盖范围（以 hotd0g 上游说明为准）：iOS 15.0 – 27.3 (RC)。苹果修补后这条路立即失效，与工程本身无关。
 

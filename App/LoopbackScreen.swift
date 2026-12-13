@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// First step on the install screen: bring the loopback tunnel up.
+/// Optional settings screen for the device route (10.7.0.1:49152).
 ///
-/// The transport connects to 10.7.0.1:49152 with no fallback. When the tunnel is down the
-/// app sits on "connecting" forever, which is what users reported. So the switch lives
-/// above everything else and every connect attempt goes through the same manager.
+/// The route can come from the in-app TunnelProv extension or from an external VPN
+/// (LocalDevVPN / Shadowrocket / Surge). iOS permits only one VPN at a time, so the user
+/// picks a mode: auto (reuse whatever is up), builtin-only, or external-only. Every
+/// connection attempt resolves through LoopbackManager.ensureRoute().
 struct LoopbackScreen: View {
     @ObservedObject private var loopback = LoopbackManager.shared
 
@@ -20,12 +21,27 @@ struct LoopbackScreen: View {
                             .background((loopback.isConnected ? Color.green : CarrierStyle.accent).opacity(0.10),
                                         in: RoundedRectangle(cornerRadius: 14))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("第一步 · 回环 VPN").font(.headline)
+                            Text("回环 VPN").font(.headline)
                             Text(loopback.statusText).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                    Toggle("回环隧道", isOn: tunnelBinding)
-                        .disabled(loopback.busy)
+                    Picker("隧道来源", selection: $loopback.mode) {
+                        ForEach(TunnelMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Text(loopback.mode.detail)
+                        .font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Text("当前生效").font(.subheadline).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(loopback.activeRoute).font(.subheadline.weight(.semibold))
+                    }
+                    if loopback.mode != .external {
+                        Toggle("内置隧道", isOn: tunnelBinding)
+                            .disabled(loopback.busy)
+                    }
                     if loopback.isTransitioning || loopback.busy {
                         ProgressView().tint(CarrierStyle.accent)
                     }
@@ -35,7 +51,7 @@ struct LoopbackScreen: View {
                 }
                 .padding(.vertical, 4)
             } footer: {
-                Text("隧道只在 10.7.0.1/32 这一条路由上反射数据包，不会接管其它流量。没有它，读取 SIM 会一直停在“正在连接”。")
+                Text("自动：先复用已连通的隧道，连不上再启动内置扩展。外部：完全不碰内置隧道，用你已连好的 LocalDevVPN 等工具。iOS 同时只允许一条 VPN，两者不能并存。")
             }
 
             Section("隧道参数") {
@@ -47,7 +63,10 @@ struct LoopbackScreen: View {
 
             Section {
                 Button {
-                    Task { await loopback.probe() }
+                    Task {
+                        await loopback.ensureRoute()
+                        await loopback.probe()
+                    }
                 } label: {
                     if loopback.probing {
                         ProgressView("检测中…")
@@ -61,12 +80,14 @@ struct LoopbackScreen: View {
                     Text(result).font(.subheadline).foregroundStyle(.secondary)
                 }
 
-                Button {
-                    Task { await loopback.reinstall() }
-                } label: {
-                    Label("重装隧道配置", systemImage: "arrow.clockwise")
+                if loopback.mode != .external {
+                    Button {
+                        Task { await loopback.reinstall() }
+                    } label: {
+                        Label("重装内置隧道配置", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(loopback.busy)
                 }
-                .disabled(loopback.busy)
 
                 if let url = URL(string: "App-Prefs:root=General&path=VPN") {
                     Link(destination: url) {
@@ -76,7 +97,7 @@ struct LoopbackScreen: View {
             } header: {
                 Text("诊断")
             } footer: {
-                Text("连通性检测只是向设备端口做一次 TCP 握手，不发送任何配对数据。")
+                Text("连通性检测只是向设备端口做一次 TCP 握手，不发送任何配对数据。它会先按你选的模式确保路由可用。")
             }
 
             Section {
@@ -98,16 +119,17 @@ struct LoopbackScreen: View {
 
             Section("说明") {
                 Text("""
-                • 隧道由本 App 自带的 TunnelProv 扩展提供，不再需要外装 LocalDevVPN。
-                • 扩展签名必须带 NetworkExtension（packet-tunnel-provider）权限，普通免费 Apple ID 签不出来。
-                • 如果开关打开后状态仍是“未开启”，先看系统设置里那条 VPN 配置是否被允许。
+                • 内置隧道由本 App 的 TunnelProv 扩展提供，签名必须带 NetworkExtension（packet-tunnel-provider）权限，普通免费 Apple ID 签不出来。
+                • 内置签名失败时，切到「外部」模式：先打开 LocalDevVPN，或在 Shadowrocket / Surge / Loon 里加入 10.7.0.1/32 回环，App 就走那条路，不会再尝试拉起内置扩展。
+                • 「自动」模式先探测已有隧道，探测不到才启动内置扩展；这是默认选项。
+                • iOS 同时只允许一条 VPN，内置与外部不能同时连。
                 """)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             }
         }
         .carrierScreen()
-        .navigationTitle("回环 VPN")
+        .navigationTitle("回环与隧道")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             // Poll instead of trusting notifications alone: the status of a freshly saved
@@ -132,46 +154,5 @@ struct LoopbackScreen: View {
                 }
             }
         )
-    }
-}
-
-/// Compact version of the same switch, shown as step 1 on the install screen.
-struct LoopbackStepCard: View {
-    @ObservedObject private var loopback = LoopbackManager.shared
-
-    var body: some View {
-        Section {
-            StepHeading(number: "1", title: "开启回环 VPN",
-                        detail: "隧道起来之后，下面的连接才能真正到达 10.7.0.1。")
-            HStack {
-                Image(systemName: loopback.statusSymbol)
-                    .foregroundStyle(loopback.isConnected ? .green : .secondary)
-                Text(loopback.statusText).font(.subheadline)
-                Spacer()
-                Toggle("", isOn: Binding(
-                    get: { loopback.isConnected },
-                    set: { wantsOn in
-                        Task {
-                            if wantsOn { _ = await loopback.ensureStarted() } else { loopback.stop() }
-                        }
-                    }
-                ))
-                .labelsHidden()
-                .disabled(loopback.busy)
-            }
-            NavigationLink {
-                LoopbackScreen()
-            } label: {
-                Label("回环设置与诊断", systemImage: "shield.lefthalf.filled")
-            }
-            if let error = loopback.lastError, !error.isEmpty {
-                Text(error).font(.caption).foregroundStyle(.red)
-            }
-        } footer: {
-            Text("和「连接 iPhone」是同一个开关：打开后连接、读取 SIM、安装配置都会先确认隧道在线。")
-        }
-        .task {
-            await loopback.refresh()
-        }
     }
 }

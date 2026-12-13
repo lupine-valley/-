@@ -3,17 +3,49 @@ import Network
 import NetworkExtension
 import os.log
 
-/// Owns the in-app loopback tunnel.
+/// Which tunnel provides the 10.7.0.1 device route.
 ///
-/// Two things must be true before the device transport can reach 10.7.0.1:49152:
-///   1. a VPN profile that points at our own TunnelProv.appex exists,
-///   2. that profile is connected.
-/// The manager below keeps both in sync and exposes a single `ensureStarted` entry point
-/// so every caller (install screen, read-SIM button, diagnostics) shares one tunnel.
+/// iOS only allows one VPN configuration active at a time, so the in-app tunnel and an
+/// external tunnel (LocalDevVPN / Shadowrocket / Surge …) are mutually exclusive. Letting
+/// the user pick avoids the common failure where the in-app extension cannot be signed
+/// (no packet-tunnel-provider entitlement) yet it still tries to start and displaces a
+/// perfectly working external tunnel.
+enum TunnelMode: String, CaseIterable, Identifiable {
+    /// Try the already-connected route first; only fall back to the in-app tunnel.
+    case auto = "auto"
+    /// Only ever use the in-app TunnelProv extension.
+    case builtin = "builtin"
+    /// Never touch the in-app tunnel; rely on an external VPN already providing 10.7.0.1/32.
+    case external = "external"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .auto: return "自动（推荐）"
+        case .builtin: return "内置隧道"
+        case .external: return "外部隧道"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .auto: return "先用已连通的外部隧道；连不上再尝试启动本 App 的内置隧道。"
+        case .builtin: return "只用本 App 自带的 TunnelProv 扩展，不依赖外部 App。"
+        case .external: return "完全不碰内置隧道，用你已连好的 LocalDevVPN / 代理工具提供的 10.7.0.1 回环。"
+        }
+    }
+}
+
+/// Owns the loopback tunnel and, more importantly, decides *which* tunnel supplies the
+/// 10.7.0.1 device route. Every caller goes through `ensureRoute()` so the mode is honored
+/// consistently (install screen, read-SIM button, diagnostics).
 @MainActor
 final class LoopbackManager: ObservableObject {
 
     static let shared = LoopbackManager()
+
+    private static let modeDefaultsKey = "dev.carrierselector.loopback.mode"
 
     static let providerBundleIdentifier = "dev.carrierselector.ios.TunnelProv"
     static let profileName = "18PM5G 回环"
@@ -21,6 +53,13 @@ final class LoopbackManager: ObservableObject {
     static let peer = "10.7.0.2"
     static let prefix = 32
     static let devicePort: UInt16 = 49152
+
+    /// Persisted user choice: which tunnel supplies the device route.
+    @Published var mode: TunnelMode {
+        didSet { UserDefaults.standard.set(mode.rawValue, forKey: Self.modeDefaultsKey) }
+    }
+    /// The route actually used by the most recent `ensureRoute()` call, for UI display.
+    @Published private(set) var activeRoute: String = "未检测"
 
     @Published private(set) var status: NEVPNStatus = .invalid
     @Published private(set) var installed = false
@@ -34,6 +73,8 @@ final class LoopbackManager: ObservableObject {
     private let log = Logger(subsystem: "dev.carrierselector.ios", category: "loopback")
 
     private init() {
+        let saved = UserDefaults.standard.string(forKey: Self.modeDefaultsKey) ?? ""
+        mode = TunnelMode(rawValue: saved) ?? .auto
         observer = NotificationCenter.default.addObserver(
             forName: .NEVPNStatusDidChange, object: nil, queue: .main
         ) { [weak self] note in
@@ -56,6 +97,78 @@ final class LoopbackManager: ObservableObject {
     var isConnected: Bool { status == .connected }
     var isTransitioning: Bool {
         status == .connecting || status == .reasserting || status == .disconnecting
+    }
+
+    // MARK: - Route decision
+
+    /// Quick, non-destructive check: is 10.7.0.1:49152 reachable right now?
+    /// True means *some* route is already delivering packets to the device port — an
+    /// external tunnel (LocalDevVPN/Shadowrocket/Surge) or our own builtin one. This call
+    /// never starts, saves or stops any VPN profile.
+    func reachable(timeout: TimeInterval = 1.5) async -> Bool {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let gate = NSLock()
+            var finished = false
+            let connection = NWConnection(
+                host: NWEndpoint.Host(Self.iface),
+                port: NWEndpoint.Port(rawValue: Self.devicePort)!,
+                using: .tcp
+            )
+            let finish: (Bool) -> Void = { value in
+                gate.lock()
+                if finished { gate.unlock(); return }
+                finished = true
+                gate.unlock()
+                connection.cancel()
+                continuation.resume(returning: value)
+            }
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready: finish(true)
+                case .failed, .waiting: finish(false)
+                default: break
+                }
+            }
+            connection.start(queue: .global(qos: .userInitiated))
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { finish(false) }
+        }
+    }
+
+    /// The single entry point every connection attempt goes through. Honors `mode`:
+    ///   .external -> probe only, never touch the builtin profile (so an external VPN
+    ///                already providing 10.7.0.1 is not displaced).
+    ///   .builtin  -> start our TunnelProv extension as before.
+    ///   .auto     -> probe first; use an existing route, otherwise start the builtin one.
+    /// Returns whether a usable route exists after the call.
+    @discardableResult
+    func ensureRoute() async -> Bool {
+        lastError = nil
+        switch mode {
+        case .external:
+            let ok = await reachable()
+            activeRoute = ok ? "外部隧道（已连通 10.7.0.1）" : "外部隧道（未连通）"
+            if !ok {
+                lastError = "检测不到 10.7.0.1 回环。请先打开 LocalDevVPN，或在代理工具里加入 10.7.0.1/32 回环路由。"
+            }
+            return ok
+
+        case .builtin:
+            let ok = await ensureStarted()
+            activeRoute = ok ? "内置隧道（TunnelProv）" : "内置隧道（启动失败）"
+            return ok
+
+        case .auto:
+            if await reachable() {
+                activeRoute = isConnected ? "内置隧道（已连通）" : "外部隧道（已连通 10.7.0.1）"
+                return true
+            }
+            let ok = await ensureStarted()
+            activeRoute = ok ? "内置隧道（TunnelProv）" : "无可用隧道"
+            if !ok {
+                lastError = "内外隧道都连不上：内置隧道未启动，且检测不到外部 10.7.0.1 回环。"
+            }
+            return ok
+        }
     }
 
     var statusText: String {

@@ -122,10 +122,11 @@ final class AppModel: ObservableObject {
         draftStore.save(draft)
     }
     func connect(restartConfirmed: Bool = false) {
-        // The transport speaks to 10.7.0.1:49152 with no fallback path. Bring the in-app
-        // loopback up first so a missing tunnel cannot look like a pairing failure.
+        // Resolve the device route according to the user's tunnel mode before connecting.
+        // ensureRoute() honors external-only mode (never displaces an external VPN) and
+        // auto mode (reuse an existing route, only start the builtin extension as fallback).
         Task { @MainActor in
-            _ = await LoopbackManager.shared.ensureStarted()
+            _ = await LoopbackManager.shared.ensureRoute()
             self.connectWithTunnelUp(restartConfirmed: restartConfirmed)
         }
     }
