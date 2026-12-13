@@ -3,8 +3,8 @@ import CryptoKit
 import ZIPFoundation
 
 final class CatalogStore {
-    static let archiveURL = URL(string: "https://github.com/carrierselector/CarrierSelector/releases/download/catalog-ios27.2.1/embedded_catalog-ios27.2.1.zip")!
-    static let digest = "f6dbfd8bb075f210ee25b9c38b46cb1f57ea4f5c3cb46f99a796054c7f4e4fad"
+    static let archiveURL = URL(string: "https://github.com/lupine-valley/18PM5G-catalog/releases/download/catalog-cn5g-v3/embedded_catalog-cn5g.zip")!
+    static let digest = "488294ddb639ee33380064194a0e0d474ba366dceede6468673d5b7cbdd12634"
     let profiles: [CarrierProfile]
     let models: [String: [String]]
     let research: ProfileResearch
