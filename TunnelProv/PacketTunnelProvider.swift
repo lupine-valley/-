@@ -37,7 +37,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         ipv4.includedRoutes = [NEIPv4Route(destinationAddress: iface, subnetMask: Self.mask(prefix))]
         ipv4.excludedRoutes = [NEIPv4Route.default()]
         settings.ipv4Settings = ipv4
-        settings.mtu = mtu
+        // iOS 26 SDK types NEPacketTunnelNetworkSettings.mtu as NSNumber?.
+        settings.mtu = NSNumber(value: mtu)
         // No DNS settings on purpose: the loopback must never become the resolver.
 
         os_log("start iface=%{public}@/%d peer=%{public}@ mtu=%d",
