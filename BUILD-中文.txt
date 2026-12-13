@@ -1,0 +1,47 @@
+出 IPA 只有两条路（iOS 必须 macOS + Xcode 编译，Linux 上编不出来）
+================================================================
+
+一、有 Mac（最快，约 10 分钟）
+------------------------------
+1. 装工具：brew install xcodegen
+2. 在工程根目录执行：
+   bash tools/bootstrap.sh     # 下载并校验 IDevice.xcframework
+   bash tools/build.sh         # 生成工程 + 编译 + 打包 + 自检
+3. 产物：build/CarrierSelector-unsigned.ipa，未签名。
+4. 签名（必须带 NetworkExtension 权限）：
+   - 付费开发者证书：codesign -f -s "Apple Development: 你的名字" \
+       --entitlements TunnelProv/TunnelProv.entitlements \
+       Payload/CarrierSelector.app/PlugIns/TunnelProv.appex
+     然后对整个 .app 签名，再压回 ipa。
+   - TrollStore / 越狱：用 ldid 给 appex 注入同样的 entitlements。
+5. 装到手机。
+
+二、没有 Mac（云端出包，约 15 分钟）
+------------------------------------
+1. 把整个工程目录推到一个 GitHub 仓库（私有库也行）。
+2. 仓库 → Actions → 左侧「Build IPA」→ Run workflow。
+3. 跑完在 Actions 页面下载 artifact：CarrierSelector-unsigned。
+   解压得到 CarrierSelector-unsigned.ipa（未签名）。
+4. 同样要按上面第 4 步签名才能装上用。
+
+三、签名这件事必须提前知道
+--------------------------
+- 扩展 TunnelProv.appex 的 entitlements 是 packet-tunnel-provider。
+  没有这个权限，系统不会拉起扩展，界面上回环开关会一直显示未连接。
+- 免费 Apple ID（7 天证书）签不出这一项。要么付费开发者账号（$99/年），
+  要么 TrollStore / 越狱环境用 ldid 注入。
+- 5G 配置重载那一层（hotd0g 通道）同样需要平台权限，
+  普通 sideload 会让授权日志显示「连不上系统服务」。
+
+四、编完先自检什么
+------------------
+- App 里有 PlugIns/TunnelProv.appex（tools/build.sh 和 tools/verify_ipa.py 都会查）
+- 设置 → 通用 → VPN 与设备管理 里出现「18PM5G 回环」
+- 打开开关后 状态变「回环隧道已连接」，连通性检测返回握手成功
+- 再去「5G 配置重载」授权 → 写入 → 重启 → 回读包版本
+
+五、许可
+--------
+Core/Hotd0gShim.{h,m} 是 GPL-3.0（文件头已保留原版权声明）。
+把 shim 链进 App 后，分发这个二进制需要按 GPL-3.0 提供对应源码。
+自己用不涉及分发。
