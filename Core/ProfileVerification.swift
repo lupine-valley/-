@@ -11,25 +11,25 @@ struct ProfileVerification {
     var confirmed: Bool { outcome == .verified }
     var title: String {
         switch outcome {
-        case .restartRequired: return "Нужна проверка после перезагрузки"
-        case .wrongDevice: return "Подключён другой iPhone"
-        case .simMissing: return "Нужная SIM не найдена"
-        case .ambiguousSIM: return "Не удалось определить SIM"
-        case .unreadableProfile: return "Активный профиль не прочитан"
-        case .differentProfile: return "Активен другой профиль"
-        case .differentVersion: return "Версия профиля отличается"
-        case .verified: return "Профиль подтверждён"
+        case .restartRequired: return "需要重启后再验证"
+        case .wrongDevice: return "连接的是另一台 iPhone"
+        case .simMissing: return "找不到目标 SIM"
+        case .ambiguousSIM: return "无法确定是哪张卡"
+        case .unreadableProfile: return "读不到当前生效的配置"
+        case .differentProfile: return "生效的是另一个配置包"
+        case .differentVersion: return "配置包版本没对上"
+        case .verified: return "配置已生效"
         }
     }
     var guidance: String {
         switch outcome {
-        case .restartRequired: return "Перезагрузите iPhone, включите LocalDevVPN и нажмите «Проверить установку»."
-        case .wrongDevice: return "Восстановите подключение к iPhone, на который отправлялся профиль."
-        case .simMissing, .ambiguousSIM: return "Включите исходную SIM в настройках сотовой связи и прочитайте данные ещё раз."
-        case .unreadableProfile: return "iOS не вернула корректные данные пакета. Повторите проверку."
-        case .differentProfile: return "Ожидаемый пакет не активен. Можно повторить проверку или вернуться к штатному профилю, если сброс доступен."
-        case .differentVersion: return "Операторский пакет совпадает, но его версия отличается от отправленной. Установка пока не подтверждена."
-        case .verified: return "Активный пакет совпадает с ожидаемым. Звонки и интернет проверяются отдельно."
+        case .restartRequired: return "先重启 iPhone，打开 LocalDevVPN，再点「我已重启 · 验证安装」。"
+        case .wrongDevice: return "请连回当时写入的那台 iPhone。"
+        case .simMissing, .ambiguousSIM: return "确认原来那张 SIM 已启用，再重新读一次本机信息。"
+        case .unreadableProfile: return "iOS 没有返回可解析的配置信息，再点一次验证。"
+        case .differentProfile: return "写入的包没有生效，系统仍用着原来的。可重试，或用「恢复出厂配置」回退。"
+        case .differentVersion: return "运营商包对上了但版本不是写入的那个，说明系统没有接受这次替换。"
+        case .verified: return "生效的包与写入的一致。通话和数据还需在系统里另行确认。"
         }
     }
     init(receipt: InstallReceipt, device: DeviceSnapshot, restartConfirmed: Bool, date: Date = Date()) {

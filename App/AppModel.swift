@@ -61,6 +61,23 @@ final class AppModel: ObservableObject {
         }
     }
     static func hash(_ text: String) -> String { SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined() }
+
+    /// 安装的 carrier bundle 版本必须高于设备当前版本，iOS 才会真正替换。
+    /// "72.0.1" → "73.0"；"73.0" → "74.0"；无法解析时回退到 99.0。
+    static func nextCarrierVersion(after current: String) -> String {
+        let head = current.split(separator: ".").first.flatMap { Int($0) } ?? 0
+        guard head > 0, head < 98 else { return "99.0" }
+        return "\(head + 1).0"
+    }
+
+    /// 验证没通过时清掉回执，允许重新写入同一个 SIM。
+    func discardReceipt() {
+        guard !busy else { return }
+        try? FileManager.default.removeItem(at: receiptURL)
+        receipt = nil
+        verifiedReceipt = nil
+        verification = nil
+    }
     private func begin(_ message: String, keepsBackgroundTime: Bool = true) -> Bool {
         guard !busy else { return false }
         busy = true; status = message; lastError = nil; connectionFailure = nil
@@ -326,7 +343,6 @@ final class AppModel: ObservableObject {
         worker.async {
             var pending: InstallReceipt?
             do {
-                let files = try EmbeddedCarrierLibrary.compose(template: template, showSA: showSA)
                 try PairingStore.withFile { pairing in
                     let connection = try DeviceTransport(pairingURL: pairing)
                     let current = try connection.snapshot()
@@ -336,9 +352,13 @@ final class AppModel: ObservableObject {
                           let selector = actualLine.selector else {
                         throw CarrierError.message("设备或 SIM 已变化，请重新读取本机信息。")
                     }
+                    // 版本必须高于系统当前装载的 bundle，否则 iOS 会静默忽略这次安装。
+                    let targetVersion = Self.nextCarrierVersion(after: actualLine.version)
+                    let files = try EmbeddedCarrierLibrary.compose(template: template, showSA: showSA,
+                                                                   version: targetVersion)
                     try connection.install(files: files, selector: selector) {
                         let record = InstallReceipt(deviceHash: Self.hash(current.udid), selectorHash: Self.hash(selector),
-                                                    targetID: template.identifier, targetVersion: "73.0",
+                                                    targetID: template.identifier, targetVersion: targetVersion,
                                                     previousID: actualLine.bundleID, previousVersion: actualLine.version,
                                                     date: Date(), operation: "embeddedCarrierLab")
                         try FileManager.default.createDirectory(at: recordURL.deletingLastPathComponent(), withIntermediateDirectories: true)

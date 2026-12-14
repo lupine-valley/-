@@ -76,13 +76,6 @@ struct InstallWizardScreen: View {
             .alert("配对文件", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
                 Button("知道了", role: .cancel) { importError = nil }
             } message: { Text(importError ?? "") }
-            .alert("移除配对文件？", isPresented: $deletingPairing) {
-                Button("移除", role: .destructive) {
-                    do { try PairingStore.delete(); model.pairingChanged() }
-                    catch { importError = error.localizedDescription }
-                }
-                Button("取消", role: .cancel) {}
-            } message: { Text("下次连接前需要重新导入或创建配对文件。") }
             .task {
                 await loopback.refresh()
                 if card1IMSI.isEmpty { card1IMSI = lines.first?.imsi ?? "" }
@@ -156,6 +149,13 @@ struct InstallWizardScreen: View {
                     Label("移除配对文件", systemImage: "trash")
                 }
                 .disabled(model.busy)
+                .alert("移除配对文件？", isPresented: $deletingPairing) {
+                    Button("移除", role: .destructive) {
+                        do { try PairingStore.delete(); model.pairingChanged() }
+                        catch { importError = error.localizedDescription }
+                    }
+                    Button("取消", role: .cancel) {}
+                } message: { Text("下次连接前需要重新导入或创建配对文件。") }
             }
         } header: {
             Text("① 网络通道 · 外部回环")
@@ -300,6 +300,24 @@ struct InstallWizardScreen: View {
                 Button("我已重启 · 验证安装") { model.connect(restartConfirmed: true) }
                     .buttonStyle(CarrierActionStyle(prominent: false))
                     .disabled(model.busy)
+            }
+
+            if let v = model.verification {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(v.title, systemImage: v.confirmed ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(v.confirmed ? Color.green : Color.orange)
+                    if let a = v.active {
+                        Text("当前生效：\(a.bundleID) · v\(a.version)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text(v.guidance).font(.caption).foregroundStyle(.secondary)
+                }
+                if !v.confirmed {
+                    Button("重新写入这个 SIM") { model.discardReceipt() }
+                        .buttonStyle(CarrierActionStyle(prominent: false))
+                        .disabled(model.busy)
+                }
             }
 
             if let error = localError ?? model.lastError {
