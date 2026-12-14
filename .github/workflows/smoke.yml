@@ -1,11 +1,18 @@
 name: Smoke Test
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'runner label to test'
+        required: false
+        default: 'macos-latest'
+        type: string
 permissions:
   contents: read
 jobs:
-  ubuntu:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  probe:
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 10
     steps:
-      - run: echo "ubuntu runner OK at $(date)"
+      - name: Check runner
+        run: echo "runner OK: ${{ runner.os }} at $(date)"
