@@ -18,8 +18,8 @@ def main():
     with zipfile.ZipFile(ipa) as archive:
         info = plistlib.loads(archive.read("Payload/CarrierSelector.app/Info.plist"))
     version = info["CFBundleShortVersionString"]
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-        parser.error("IPA must contain an X.Y.Z release version")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+(\.[0-9]+)?", version):
+        parser.error("IPA must contain an X.Y or X.Y.Z release version")
     if args.tag and not re.match(rf"^v{re.escape(version)}([.-]|$)", args.tag):
         parser.error(f"Tag {args.tag!r} does not match IPA version {version}")
     destination = root / "build/release"
