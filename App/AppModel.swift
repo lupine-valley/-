@@ -399,6 +399,86 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// 一键强刷：把内置签名配置（SingTel_sg / Vodafone_au / CarrierLab）强行写入选定 SIM。
+    /// 与普通安装的区别：
+    ///   1. 用配置文件自身的 bundle 标识，而不是沿用本卡标识（目的是换成海外配置）；
+    ///   2. force=true 时不比较版本高低、不要求必须在同配置上升级，直接覆盖；
+    ///   3. 读到 IMSI/ICCID（selector 非空）时按真实 selector 写；空白灰卡读不到时，
+    ///      用配置 bundle 标识构造占位 selector 强行写入——这正是"空白灰卡也能刷"的关键。
+    func flash(profile: FlashProfile, line: SIMLine, force: Bool = true) {
+        guard let expectedDevice = device, !receiptUnreadable,
+              begin("正在准备 \(profile.displayName) 强刷包…") else { return }
+        verifiedReceipt = nil; verification = nil; installReport = nil
+        // 强刷允许覆盖上一次回执：不清掉就会卡在"请先验证上一次"。
+        if receipt != nil { receipt = nil }
+        let recordURL = receiptURL
+        worker.async {
+            var pending: InstallReceipt?
+            var reported: String?
+            do {
+                let files = try FlashProfileLibrary.files(for: profile)
+                try PairingStore.withFile { pairing in
+                    let connection = try DeviceTransport(pairingURL: pairing)
+                    let current = try connection.snapshot()
+                    guard current.udid == expectedDevice.udid,
+                          let actualLine = current.lines.first(where: { $0.id == line.id }) else {
+                        throw CarrierError.message("设备或 SIM 已变化，请重新读取本机信息。")
+                    }
+                    // 优先用系统识别出的真实 selector；空白灰卡读不到 IMSI/ICCID 时，
+                    // 用配置 bundle 标识拼一个占位 selector 强行安装，绕过精确匹配校验。
+                    let selector = actualLine.selector ?? (profile.bundleID + "_ID-_ID-.bundle")
+                    let targetVersion = profile.version
+                    try connection.install(files: files, selector: selector) {
+                        let record = InstallReceipt(deviceHash: Self.hash(current.udid), selectorHash: Self.hash(selector),
+                                                    targetID: profile.bundleID, targetVersion: targetVersion,
+                                                    previousID: actualLine.bundleID, previousVersion: actualLine.version,
+                                                    date: Date(), operation: "forceFlash")
+                        try FileManager.default.createDirectory(at: recordURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        try JSONEncoder().encode(record).write(to: recordURL, options: [.atomic, .completeFileProtection])
+                        pending = record
+                    }
+                    reported = (try? connection.snapshot())?.lines.first(where: { $0.id == line.id })?.version
+                }
+                let sent = pending
+                let seen = reported
+                DispatchQueue.main.async {
+                    self.receipt = sent
+                    self.installReport = seen
+                    if profile.needsRestart {
+                        self.finish("\(profile.displayName) 已写入。请重启 iPhone 后再点「验证」，配置才会生效。")
+                    } else {
+                        self.finish("\(profile.displayName) 已写入完成，无需重启即生效；iPhone 重启后会回到原生配置。")
+                    }
+                    self.events.send(OperationEvent(title: profile.displayName + " · 一键强刷",
+                                                    detail: "已强制写入 · \(profile.needsRestart ? "重启后验证" : "即刷即用，重启后失效")",
+                                                    date: Date(),
+                                                    context: sent.map { OperationContext(receipt: $0, line: line) }))
+                }
+            } catch {
+                let uncertain = pending
+                DispatchQueue.main.async {
+                    self.receipt = uncertain
+                    self.finish(uncertain == nil ? "强刷未开始" : "结果未确认，请重启后检查", error: error)
+                }
+            }
+        }
+    }
+
+    /// 一键清除：清掉本地回执与草稿，让所有卡回到可重新刷入的干净状态。
+    /// 真正的"从 iPhone 上移除配置"由恢复原生配置（restoreStock）完成；
+    /// 这里先做本地清理，并尽量把系统回读更新到 App。
+    func clearFlashedFiles() {
+        receipt = nil
+        verifiedReceipt = nil
+        verification = nil
+        installReport = nil
+        receiptUnreadable = false
+        selectedProfile = nil
+        let draft = InstallationDraftStore(defaults: .standard)
+        draft.save(InstallationDraft())
+        finish("本地刷入记录已清空。若要把 iPhone 上的配置还原为运营商原生，请点「恢复归属运营商文件」。")
+    }
+
     /// 用诊断通道让 iPhone 直接重启，省掉用户手动关机再开机。
     func rebootDevice() {
         guard !busy, begin("正在通知 iPhone 重启…", keepsBackgroundTime: false) else { return }
