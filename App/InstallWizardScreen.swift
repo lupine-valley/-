@@ -316,6 +316,9 @@ struct InstallWizardScreen: View {
                 Button("我已重启 · 验证安装") { model.connect(restartConfirmed: true) }
                     .buttonStyle(CarrierActionStyle(prominent: false))
                     .disabled(model.busy)
+                Button("放弃这次回执 · 重新锁定", role: .destructive) { model.discardReceipt() }
+                    .font(.caption)
+                    .disabled(model.busy)
             }
 
             if let v = model.verification {

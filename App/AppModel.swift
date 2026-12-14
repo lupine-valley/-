@@ -53,7 +53,7 @@ final class AppModel: ObservableObject {
             do { receipt = try JSONDecoder().decode(InstallReceipt.self, from: Data(contentsOf: receiptURL)) }
             catch { receiptUnreadable = true; lastError = "Не удалось прочитать состояние предыдущей установки. Новая отправка заблокирована." }
         }
-        if receipt != nil { status = "Ожидается проверка профиля после перезагрузки" }
+        if receipt != nil { status = "等待重启后验证上一次写入" }
         downloadCanResume = resumeStore.load(url: CatalogStore.archiveURL, digest: CatalogStore.digest) != nil
         if downloadCanResume { downloadRetryAvailable = true; downloadMessage = "Есть незавершённая загрузка пакетов." }
         draft = draftStore.load()
