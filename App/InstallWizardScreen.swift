@@ -25,6 +25,7 @@ struct InstallWizardScreen: View {
     @ViewState private var importError: String?
     @ViewState private var deletingPairing = false
     @ViewState private var rebootConfirm = false
+    @ViewState private var showForceFlash = false
 
     private var lines: [SIMLine] { model.device?.lines ?? [] }
 
@@ -83,6 +84,7 @@ struct InstallWizardScreen: View {
             .alert("配对文件", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
                 Button("知道了", role: .cancel) { importError = nil }
             } message: { Text(importError ?? "") }
+            .sheet(isPresented: $showForceFlash) { ForceFlashView().environmentObject(model) }
             .task {
                 await loopback.refresh()
                 if card1IMSI.isEmpty { card1IMSI = lines.first?.imsi ?? "" }
@@ -351,6 +353,9 @@ struct InstallWizardScreen: View {
 
     private var advancedSection: some View {
         Section {
+            Button { showForceFlash = true } label: {
+                Label("强刷模式（高级）", systemImage: "bolt.horizontal.circle")
+            }
             NavigationLink {
                 InstallationScreen()
             } label: {

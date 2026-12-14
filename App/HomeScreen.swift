@@ -405,14 +405,33 @@ struct ForceFlashView: View {
                     Text("整包安装走官方 InstallationProxy。系统版本是否接受替换，以写入后回读和重启后验证为准。").font(.caption).foregroundStyle(.secondary)
                 }
 
-                Section("目标配置文件") {
-                    Picker("配置文件", selection: $selectedPLMN) {
+                Section("目标配置文件 · 搜索选择") {
+                    TextField("搜索运营商（名称 / PLMN / 包名）", text: $customCode)
+                        .textFieldStyle(.roundedBorder).autocorrectionDisabled()
+                    if candidates.isEmpty {
+                        Text("没有匹配的运营商，试试其他关键词。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
                         ForEach(candidates) { p in
-                            Text("\(p.displayName) · \(p.plmn)").tag(p.plmn)
+                            Button {
+                                selectedPLMN = p.plmn
+                            } label: {
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(p.displayName).font(.subheadline.weight(.semibold))
+                                        Text("\(p.plmn) · \(p.identifier)")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if selectedPLMN == p.plmn {
+                                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.blue)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                    TextField("过滤运营商（名称 / MCC-MNC）", text: $customCode)
-                        .textFieldStyle(.roundedBorder).autocorrectionDisabled()
                 }
 
                 Section("写入卡槽") {
@@ -443,6 +462,11 @@ struct ForceFlashView: View {
                         Text(model.hasPairing ? "回环未连通：先打开 LocalDevVPN" : "还没导入配对文件：去「安装配置」页导入")
                             .font(.caption).foregroundStyle(.orange)
                     }
+                    if model.receipt != nil {
+                        Button("清除上次回执 · 重新强刷", role: .destructive) { model.discardReceipt() }
+                            .font(.caption)
+                            .disabled(model.busy)
+                    }
                     Button("恢复出厂配置") { model.restoreStock() }
                         .buttonStyle(CarrierActionStyle(prominent: false)).disabled(!model.canRestoreStock)
                     if let err = model.lastError { Text(err).font(.caption).foregroundStyle(.red) }
@@ -453,6 +477,11 @@ struct ForceFlashView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("完成") { dismiss() } } }
             .onAppear { if lineID.isEmpty { lineID = model.selectedLineID ?? lines.first?.id ?? "" } }
+            .onChange(of: customCode) { _, _ in
+                if !candidates.contains(where: { $0.plmn == selectedPLMN }) {
+                    selectedPLMN = candidates.first?.plmn ?? ""
+                }
+            }
             .confirmationDialog("确认强制刷入？", isPresented: $confirm, titleVisibility: .visible) {
                 Button("强制刷入", role: .destructive) { flash() }
                 Button("取消", role: .cancel) {}
