@@ -15,4 +15,5 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check runner
-        run: echo "runner OK: ${{ runner.os }} at $(date)"
+        run: 'echo runner OK'
+
