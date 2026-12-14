@@ -13,7 +13,7 @@ enum PairingStore {
         if status == errSecItemNotFound {
             status = SecItemAdd(query.merging(attributes, uniquingKeysWith: { _, new in new }) as CFDictionary, nil)
         }
-        guard status == errSecSuccess else { throw CarrierError.message("Не удалось сохранить pairing в Keychain: \(status).") }
+        guard status == errSecSuccess else { throw CarrierError.message("配对保存到 Keychain 失败：\(status)。") }
     }
     static func read() throws -> Data {
         var request = query
@@ -28,7 +28,7 @@ enum PairingStore {
     static func delete() throws {
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw CarrierError.message("Не удалось удалить pairing: \(status).")
+            throw CarrierError.message("删除配对失败：\(status)。")
         }
     }
     static func withFile<T>(_ body: (URL) throws -> T) throws -> T {

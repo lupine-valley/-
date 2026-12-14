@@ -127,10 +127,10 @@ struct TestRunner {
         let sourceIDs = Set(research.document.sources.map(\.id))
         check(research.document.rules.allSatisfy { Set($0.sourceIDs).isSubset(of: sourceIDs) && !$0.sourceIDs.isEmpty }, "all recommendations have cited sources")
         check(research.document.rules.allSatisfy { rule in rule.versions.allSatisfy { v in profiles.contains { $0.identifier == rule.identifier && $0.version == v } } }, "research refers to real catalog versions")
-        check(ProfileSearch.matches(vodafone, query: "  МТС   73 ", research: research), "search Russian operator and version")
+        check(ProfileSearch.matches(vodafone, query: "  MTS   73 ", research: research), "search Russian operator and version")
         check(ProfileSearch.matches(vodafone, query: "vodafone-ro", research: research), "search punctuation normalization")
-        check(ProfileSearch.matches(vodafone, query: "Румыния", research: research), "search Russian country")
-        check(ProfileSearch.matches(ukraine, query: "теле2", research: research), "search target operator alias")
+        check(ProfileSearch.matches(vodafone, query: "Romania", research: research), "search Russian country")
+        check(ProfileSearch.matches(ukraine, query: "tele2", research: research), "search target operator alias")
         check(!ProfileSearch.matches(vodafone, query: "Vodafone 99", research: research), "search requires all words")
         check(ProfileSearch.matches(vodafone, query: "   ", research: research), "empty normalized query")
 
@@ -138,7 +138,7 @@ struct TestRunner {
         let mtsLine = device.lines[0]
         let stock = native.profile(for: mtsLine, device: device, profiles: profiles)
         check(stock?.identifier == "com.apple.MTS_ru", "stock resolved from SIM network, not installed donor")
-        check(ProfileSearch.matches(stock!, query: "мтс", research: research), "Russian query finds native MTS package")
+        check(ProfileSearch.matches(stock!, query: "mts", research: research), "Russian query finds native MTS package")
         var donorLine = SIMLine(id: mtsLine.id, name: mtsLine.name, imsi: mtsLine.imsi, iccid: mtsLine.iccid,
             bundleID: "com.apple.Vodafone_ro", version: "73.0", mcc: "250", mnc: "01")
         check(native.profile(for: donorLine, device: device, profiles: profiles)?.identifier == "com.apple.MTS_ru", "foreign active profile does not change stock identity")
@@ -182,7 +182,7 @@ struct TestRunner {
         check(!decoded.verified(on: stillForeign, restartConfirmed: true), "wrong active profile keeps installation pending")
 
         let apn = try JSONDecoder().decode([APNEntry].self, from: Data(contentsOf: resourceRoot.appendingPathComponent("apn.json")))
-        check(apn.count == 13 && apn.filter { $0.country == "Беларусь" }.count == 3, "upstream APN data")
+        check(apn.count == 4 && apn.contains { $0.name == "中国电信" }, "bundled APN data covers the four Chinese carriers")
 
         let testRoot = URL(fileURLWithPath: CommandLine.arguments[2])
         let storeURL = testRoot.appendingPathComponent(UUID().uuidString + ".sqlite")

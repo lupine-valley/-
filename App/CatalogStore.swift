@@ -15,12 +15,12 @@ final class CatalogStore {
         nativeCatalog = Bundle.main.url(forResource: "native-profiles", withExtension: "json")
             .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(NativeCatalog.self, from: $0) }
         do {
-            guard let directory = Bundle.main.resourceURL else { throw CarrierError.message("Нет ресурсов приложения") }
+            guard let directory = Bundle.main.resourceURL else { throw CarrierError.message("缺少应用资源") }
             research = try ProfileResearch(directory: directory)
             researchError = nil
         } catch {
             research = .empty
-            researchError = "Не удалось прочитать описания профилей. Отбор для РФ недоступен."
+            researchError = "配置说明读取失败，俄罗斯运营商筛选不可用。"
         }
         archivePath = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("carrier-catalog.zip")
         profiles = Bundle.main.url(forResource: "profiles", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
@@ -41,7 +41,7 @@ final class CatalogStore {
         var hash = SHA256()
         while let chunk = try file.read(upToCount: 1_048_576), !chunk.isEmpty { hash.update(data: chunk) }
         guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == Self.digest else {
-            throw CarrierError.message("Загруженный каталог повреждён или не соответствует версии приложения. Попробуйте загрузить его заново.")
+            throw CarrierError.message("下载的目录已损坏或与应用版本不匹配，请重新下载。")
         }
     }
     func acceptDownload(_ temporary: URL) throws {
@@ -74,9 +74,9 @@ final class CatalogStore {
             guard entry.type != .directory else { continue }
             let relative = String(entry.path.dropFirst(prefix.count))
             guard entry.type == .file, !relative.hasPrefix("/"), !relative.contains("\\"),
-                  !relative.split(separator: "/").contains("..") else { throw CarrierError.message("Некорректный путь в пакете.") }
+                  !relative.split(separator: "/").contains("..") else { throw CarrierError.message("包内路径不合法。") }
             total += entry.uncompressedSize
-            guard total < 64_000_000 else { throw CarrierError.message("Слишком большой профиль.") }
+            guard total < 64_000_000 else { throw CarrierError.message("配置过大。") }
             var data = Data()
             _ = try archive.extract(entry, consumer: { data.append($0) })
             files.append((relative, data))
@@ -86,7 +86,7 @@ final class CatalogStore {
               dictionary["signatures/common.plist"] != nil,
               let info = try PropertyListSerialization.propertyList(from: infoData, format: nil) as? [String: Any],
               info["CFBundleIdentifier"] as? String == profile.identifier,
-              info["CFBundleVersion"] as? String == profile.version else { throw CarrierError.message("Пакет не соответствует каталогу.") }
+              info["CFBundleVersion"] as? String == profile.version else { throw CarrierError.message("包与目录不一致。") }
         return files
     }
 }

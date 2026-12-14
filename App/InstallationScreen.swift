@@ -25,22 +25,22 @@ struct InstallationScreen: View {
                 }
                 if model.receiptUnreadable {
                     Section {
-                        Label("Предыдущая операция недоступна", systemImage: "exclamationmark.triangle")
+                        Label("上一次操作不可用", systemImage: "exclamationmark.triangle")
                             .font(.headline)
-                        Text("Сохранённое состояние не удалось прочитать. Новая установка заблокирована, чтобы не перезаписать незавершённую операцию.")
-                        NavigationLink("Открыть технический отчёт") { DiagnosticsScreen(diagnostics: model.diagnostics) }
+                        Text("无法读取保存的状态。为避免覆盖未完成的操作，已禁止新的安装。")
+                        NavigationLink("打开技术报告") { DiagnosticsScreen(diagnostics: model.diagnostics) }
                     }
                 } else if let pending = model.receipt {
                     verification(pending)
                 } else {
                     if let verified = model.verifiedReceipt {
                         Section {
-                            Label(verified.isRestore ? "Штатный профиль активен" : "Установка подтверждена", systemImage: "checkmark.circle.fill")
+                            Label(verified.isRestore ? "原生配置已生效" : "安装已确认", systemImage: "checkmark.circle.fill")
                                 .font(.headline).foregroundStyle(.green)
                             Text(profileTitle(verified.targetID, version: model.verification?.active?.version ?? verified.targetVersion))
                             if let line = model.verification?.active { Text(line.maskedIdentity).font(.subheadline).foregroundStyle(.secondary) }
-                            NavigationLink("Как проверить звонки и интернет") { ServiceCheckGuide() }
-                        } footer: { Text("iPhone сообщил об активном пакете. Работа услуг проверяется отдельно.") }
+                            NavigationLink("如何验证通话和上网") { ServiceCheckGuide() }
+                        } footer: { Text("iPhone 报告已有生效的配置包，服务是否可用需另行验证。") }
                     }
                     preparation
                     if model.device != nil { selection }
@@ -52,42 +52,42 @@ struct InstallationScreen: View {
                                 ValueRow(title: line.maskedIdentity, value: profileTitle(line.bundleID, version: line.version))
                             }
                         }
-                        Button("Обновить данные iPhone") { model.connect() }.disabled(model.busy)
+                        Button("刷新 iPhone 数据") { model.connect() }.disabled(model.busy)
                         NavigationLink { RestoreProfileScreen() } label: {
-                            Label("Вернуться к штатному профилю", systemImage: "arrow.uturn.backward")
+                            Label("恢复原生配置", systemImage: "arrow.uturn.backward")
                         }
-                    } header: { Text("Текущий профиль") } footer: { Text("Данные на момент последнего подключения через LocalDevVPN.") }
+                    } header: { Text("当前配置") } footer: { Text("最近一次通过 LocalDevVPN 连接时的数据。") }
                 }
                 Section {
-                    NavigationLink { ServiceCheckGuide() } label: { Label("Как проверить связь", systemImage: "checklist") }
-                    Button { connection = true } label: { Label("Настройки подключения", systemImage: "link") }
+                    NavigationLink { ServiceCheckGuide() } label: { Label("如何验证通信", systemImage: "checklist") }
+                    Button { connection = true } label: { Label("连接设置", systemImage: "link") }
                     NavigationLink { LoopbackScreen() } label: {
                         Label(LoopbackManager.shared.mode.title, systemImage: "shield.lefthalf.filled")
                     }
-                    NavigationLink { HistoryScreen() } label: { Label("История операций", systemImage: "clock") }
+                    NavigationLink { HistoryScreen() } label: { Label("操作记录", systemImage: "clock") }
                 } footer: {
                     Text("回环隧道是可选的：内置扩展签名失败时，可改用外部 LocalDevVPN 等工具提供的 10.7.0.1 回环。")
                 }
                 CreditsSection()
             }
             .carrierScreen()
-            .navigationTitle("Установка")
+            .navigationTitle("安装")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $connection) { ConnectionScreen() }
             .safeAreaInset(edge: .bottom) { primaryAction }
-            .alert("Установить профиль?", isPresented: $confirmInstall) {
-                Button("Установить", role: .destructive) {
+            .alert("安装这个配置？", isPresented: $confirmInstall) {
+                Button("安装", role: .destructive) {
                     if let profile = model.selectedProfile, let line = model.selectedLine,
                        model.installationBlocker == nil { model.install(profile, line: line) }
                 }
-                Button("Отмена", role: .cancel) { }
+                Button("取消", role: .cancel) { }
             } message: {
-                Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.selectedProfile?.displayName ?? ""), версия \(model.selectedProfile?.version ?? ""). Связь может прерваться. После отправки перезагрузите iPhone.")
+                Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.selectedProfile?.displayName ?? ""), 版本 \(model.selectedProfile?.version ?? ""). 连接可能中断。写入后请重启 iPhone。")
             }
-            .alert("iPhone перезагружен?", isPresented: $confirmRestart) {
-                Button("Проверить") { model.connect(restartConfirmed: true) }
-                Button("Отмена", role: .cancel) { }
-            } message: { Text("Подтвердите, что вы перезагрузили iPhone и снова включили LocalDevVPN.") }
+            .alert("iPhone 已重启？", isPresented: $confirmRestart) {
+                Button("验证") { model.connect(restartConfirmed: true) }
+                Button("取消", role: .cancel) { }
+            } message: { Text("请确认已重启 iPhone 并重新打开 LocalDevVPN。") }
         }
     }
 
@@ -100,23 +100,23 @@ struct InstallationScreen: View {
                 if let pending = model.receipt {
                     Text(profileTitle(pending.targetID, version: pending.targetVersion)).font(.subheadline.weight(.semibold))
                     Button { confirmRestart = true } label: {
-                        if model.busy { ProgressView("Пожалуйста, подождите…").tint(.white) }
-                        else { Label("Проверить установку", systemImage: "checkmark.circle") }
+                        if model.busy { ProgressView("请稍候…").tint(.white) }
+                        else { Label("验证安装", systemImage: "checkmark.circle") }
                     }.buttonStyle(CarrierActionStyle()).disabled(model.busy || !model.hasPairing)
                 } else if let progress = model.downloadProgress {
                     CatalogProgressContent(progress: progress, cancel: model.cancelCatalogDownload)
                 } else if let profile = model.selectedProfile {
-                    Text("\(model.selectedLine?.maskedIdentity ?? "SIM не выбрана") → \(profile.displayName) · \(profile.version)")
+                    Text("\(model.selectedLine?.maskedIdentity ?? "未选择 SIM") → \(profile.displayName) · \(profile.version)")
                         .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                     if !model.catalog.isDownloaded {
                         Button(action: model.downloadCatalog) {
-                            if model.busy { ProgressView("Пожалуйста, подождите…").tint(.white) }
-                            else { Label(model.downloadCanResume ? "Продолжить загрузку" : "Загрузить пакеты · 170 МБ", systemImage: "arrow.down.circle") }
+                            if model.busy { ProgressView("请稍候…").tint(.white) }
+                            else { Label(model.downloadCanResume ? "继续下载" : "下载配置包 · 170 MB", systemImage: "arrow.down.circle") }
                         }.buttonStyle(CarrierActionStyle()).disabled(model.busy)
                     } else {
                         Button { confirmInstall = true } label: {
-                            if model.busy { ProgressView("Пожалуйста, подождите…").tint(.white) }
-                            else { Label("Установить профиль", systemImage: "arrow.down.to.line") }
+                            if model.busy { ProgressView("请稍候…").tint(.white) }
+                            else { Label("安装配置", systemImage: "arrow.down.to.line") }
                         }.buttonStyle(CarrierActionStyle()).disabled(model.busy || model.installationBlocker != nil)
                     }
                 }
@@ -127,17 +127,17 @@ struct InstallationScreen: View {
     private var preparation: some View {
         Section {
             if let device = model.device {
-                Label("iPhone подключён · iOS \(device.version)", systemImage: "checkmark.circle")
+                Label("iPhone 已连接 · iOS \(device.version)", systemImage: "checkmark.circle")
                     .font(.subheadline).foregroundStyle(.secondary)
             } else {
-                StepHeading(number: "1", title: "Подключите iPhone", detail: "Включите Wi-Fi и туннель (внутренний или внешний), чтобы прочитать SIM и текущий профиль.")
+                StepHeading(number: "1", title: "连接 iPhone", detail: "打开 Wi-Fi 和隧道（内置或外部），才能读取 SIM 与当前配置。")
                 if let profile = model.selectedProfile {
-                    Text("Выбран профиль: \(profile.displayName) · \(profile.version)").font(.subheadline)
+                    Text("已选配置：\(profile.displayName) · \(profile.version)").font(.subheadline)
                 }
                 Button {
                     if model.hasPairing { model.connect() } else { connection = true }
                 } label: {
-                    Label(model.hasPairing ? "Прочитать SIM" : "Настроить подключение", systemImage: "link")
+                    Label(model.hasPairing ? "读取 SIM" : "配置连接", systemImage: "link")
                 }.buttonStyle(CarrierActionStyle()).disabled(model.busy)
             }
         }
@@ -146,18 +146,18 @@ struct InstallationScreen: View {
     private var selection: some View {
         Group {
             Section {
-                StepHeading(number: "2", title: "Выберите SIM", detail: "Профиль изменится только для этой линии.")
+                StepHeading(number: "2", title: "选择 SIM", detail: "配置只会应用于这条线路。")
                 if let device = model.device, !device.lines.isEmpty {
                     Picker("SIM", selection: Binding(get: { model.selectedLine?.id ?? "" }, set: { model.selectLine($0) })) {
-                        if model.selectedLine == nil { Text("Выберите SIM").tag("") }
+                        if model.selectedLine == nil { Text("选择 SIM").tag("") }
                         ForEach(device.lines) { line in Text("\(line.name) · \(line.maskedIdentity)").tag(line.id) }
                     }.disabled(model.busy)
                 } else {
-                    Text("SIM не найдены. Включите нужную линию в настройках сотовой связи и обновите данные.")
+                    Text("没有找到 SIM。请在蜂窝网络设置中启用对应线路后刷新数据。")
                 }
             }
             Section {
-                StepHeading(number: "3", title: "Выберите профиль", detail: "В каталоге можно посмотреть настройки и подборку для российских операторов.")
+                StepHeading(number: "3", title: "选择配置", detail: "可以在目录中查看各项设置，以及俄罗斯运营商的适配列表。")
                 if let profile = model.selectedProfile {
                     NavigationLink { ProfileDetail(profile: profile) } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -167,23 +167,23 @@ struct InstallationScreen: View {
                     }
                     if model.selectedLine != nil {
                         NavigationLink { ProfileComparisonScreen(profile: profile) } label: {
-                            Label("Сравнить с текущим профилем", systemImage: "arrow.left.arrow.right")
+                            Label("与当前配置对比", systemImage: "arrow.left.arrow.right")
                         }
                     }
-                    Button("Выбрать другой профиль") { model.showProfiles() }.disabled(model.busy)
+                    Button("换一个配置") { model.showProfiles() }.disabled(model.busy)
                 } else {
                     Button { model.showProfiles() } label: {
-                        Label("Выбрать профиль", systemImage: "square.grid.2x2")
+                        Label("选择配置", systemImage: "square.grid.2x2")
                     }.buttonStyle(CarrierActionStyle()).disabled(model.busy)
                 }
             }
             if model.selectedProfile != nil {
                 Section {
-                    StepHeading(number: "4", title: "Установите и перезагрузите", detail: "Не закрывайте приложение во время отправки.")
+                    StepHeading(number: "4", title: "安装并重启", detail: "写入过程中请不要关闭应用。")
                     if let blocker = model.installationBlocker {
                         Text(blocker).font(.subheadline).foregroundStyle(.secondary)
                     }
-                } footer: { Text("После отправки здесь появится кнопка «Проверить установку».") }
+                } footer: { Text("写入后这里会出现「验证安装」按钮。") }
             }
         }
     }
@@ -194,29 +194,29 @@ struct InstallationScreen: View {
                 Label(result.title, systemImage: "exclamationmark.circle").font(.title3.bold())
                 Text(result.guidance).font(.subheadline).foregroundStyle(.secondary)
             } else {
-                StepHeading(number: "4", title: "Перезагрузите и проверьте", detail: "Отправка ещё не подтверждает, что профиль применился.")
-                Text("1. Перезагрузите iPhone вручную.\n2. Снова включите LocalDevVPN.\n3. Вернитесь сюда и проверьте установку.")
+                StepHeading(number: "4", title: "重启并验证", detail: "已发送并不代表配置已经生效。")
+                Text("1. 手动重启 iPhone。\n2. 重新打开 LocalDevVPN。\n3. 回到这里验证安装。")
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
-            ValueRow(title: "Ожидали", value: profileTitle(pending.targetID, version: pending.targetVersion))
+            ValueRow(title: "预期", value: profileTitle(pending.targetID, version: pending.targetVersion))
             if let result = model.verification {
                 if let line = result.active {
-                    ValueRow(title: "Активен", value: profileTitle(line.bundleID, version: line.version))
+                    ValueRow(title: "生效", value: profileTitle(line.bundleID, version: line.version))
                     Text(line.maskedIdentity).font(.subheadline).foregroundStyle(.secondary)
                 }
-                Text("Прочитано: " + result.checkedAt.formatted(date: .abbreviated, time: .shortened))
+                Text("已读取：" + result.checkedAt.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption).foregroundStyle(.secondary)
                 if result.outcome != .restartRequired && model.canRestoreStock {
                     NavigationLink { RestoreProfileScreen() } label: {
-                        Label("Вернуться к штатному профилю", systemImage: "arrow.uturn.backward")
+                        Label("恢复原生配置", systemImage: "arrow.uturn.backward")
                     }
                 }
             }
             if !model.hasPairing || model.verification?.outcome == .wrongDevice {
-                Button("Восстановить подключение") { connection = true }
+                Button("恢复连接") { connection = true }
             }
         } footer: {
-            Text("Новая установка доступна после подтверждения результата. Если связь ухудшилась, используйте доступный возврат к штатному профилю.")
+            Text("确认结果后才能进行新的安装。如果连接变差，可以使用「恢复原生配置」。")
         }
     }
 }
@@ -228,7 +228,7 @@ struct StepHeading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label { Text(title) } icon: { Text(number).font(.subheadline.bold()) }
-                .font(.title3.bold()).accessibilityLabel("Шаг \(number). \(title)")
+                .font(.title3.bold()).accessibilityLabel("第 \(number) 步 · \(title)")
             Text(detail).font(.subheadline).foregroundStyle(.secondary)
         }.padding(.vertical, 6)
     }
@@ -245,57 +245,57 @@ struct RestoreProfileScreen: View {
     var body: some View {
         List {
             Section {
-                Text("Возврат к настройкам оператора").font(.title2.bold())
-                Text("iOS выберет штатный профиль для SIM. После сброса понадобится перезагрузка и проверка на экране «Установка».")
+                Text("恢复运营商设置").font(.title2.bold())
+                Text("iOS 会为该 SIM 选择原生配置。重置后需要重启，并在「安装」页验证。")
             }
-            Section("Выбранная SIM") {
+            Section("选定的 SIM") {
                 if let line = model.selectedLine {
-                    ValueRow(title: "Линия", value: line.name + " · " + line.maskedIdentity)
-                    ValueRow(title: "Сейчас", value: profileTitle(line.bundleID, version: line.version))
+                    ValueRow(title: "线路", value: line.name + " · " + line.maskedIdentity)
+                    ValueRow(title: "当前", value: profileTitle(line.bundleID, version: line.version))
                 }
-                if let stock = model.stockProfile { ValueRow(title: "Штатный оператор", value: stock.bundleName) }
-                else { Text("Штатный оператор не определён однозначно. Сброс недоступен.").foregroundStyle(.secondary) }
+                if let stock = model.stockProfile { ValueRow(title: "原生运营商", value: stock.bundleName) }
+                else { Text("无法唯一确定原生运营商，重置不可用。").foregroundStyle(.secondary) }
             }
             Section {
-                if model.receiptUnreadable { Text("Состояние предыдущей операции недоступно. Сброс заблокирован.") }
+                if model.receiptUnreadable { Text("上一次操作状态不可用，已禁止重置。") }
                 else if model.receipt != nil && !model.canRestoreStock {
-                    Text("Сначала завершите предыдущую операцию на её SIM и проверьте подключение.")
+                    Text("请先在对应 SIM 上完成上一次操作，并检查连接。")
                 }
                 if !model.catalog.isDownloaded {
-                    Button(model.downloadCanResume ? "Продолжить загрузку" : "Загрузить пакеты · 170 МБ", action: model.downloadCatalog).disabled(model.busy)
+                    Button(model.downloadCanResume ? "继续下载" : "下载配置包 · 170 MB", action: model.downloadCatalog).disabled(model.busy)
                 }
-                Button("Вернуться к штатному профилю", role: .destructive) { confirm = true }
+                Button("恢复原生配置", role: .destructive) { confirm = true }
                     .disabled(!model.canRestoreStock)
-            } footer: { Text("Включите LocalDevVPN. Сброс затронет только указанную SIM.") }
+            } footer: { Text("请打开 LocalDevVPN。重置只会影响指定的 SIM。") }
             CatalogDownloadSection()
             if model.busy && model.downloadProgress == nil { ProgressView(model.status) }
             if !model.downloadRetryAvailable { OperationErrorContent() }
-        }.carrierScreen().navigationTitle("Возврат профиля").navigationBarTitleDisplayMode(.inline)
-            .alert("Вернуть штатный профиль?", isPresented: $confirm) {
-                Button("Сбросить", role: .destructive) { model.restoreStock(); dismiss() }
-                Button("Отмена", role: .cancel) { }
-            } message: { Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.stockProfile?.bundleName ?? ""). Связь может временно прерваться.") }
+        }.carrierScreen().navigationTitle("恢复配置").navigationBarTitleDisplayMode(.inline)
+            .alert("恢复原生配置？", isPresented: $confirm) {
+                Button("重置", role: .destructive) { model.restoreStock(); dismiss() }
+                Button("取消", role: .cancel) { }
+            } message: { Text("\(model.selectedLine?.maskedIdentity ?? "") → \(model.stockProfile?.bundleName ?? ""). 连接可能暂时中断。") }
     }
 }
 
 struct ServiceCheckGuide: View {
     var body: some View {
         List {
-            Section("Применился ли профиль") {
-                Text("После перезагрузки включите LocalDevVPN и нажмите «Проверить установку». Приложение сравнит активный пакет с отправленным для той же SIM.")
-                Text("Для обычной установки сравниваются название пакета и версия. При возврате к штатному профилю проверяется оператор; версию выбирает iOS.").foregroundStyle(.secondary)
+            Section("配置是否已生效") {
+                Text("重启后打开 LocalDevVPN，点「验证安装」。应用会把当前生效的包与同一 SIM 的写入记录对比。")
+                Text("普通安装对比包名和版本；恢复原生配置时校验运营商，版本由 iOS 决定。").foregroundStyle(.secondary)
             }
-            Section("Мобильный интернет") {
-                Text("Выключите Wi-Fi и LocalDevVPN. Выберите нужную SIM для передачи данных и откройте сайт в Safari.")
+            Section("移动数据") {
+                Text("关闭 Wi-Fi 和 LocalDevVPN，选择用于数据的 SIM，然后在 Safari 中打开网页。")
             }
-            Section("Звонки") {
-                Text("Позвоните с выбранной SIM и проверьте звук в обе стороны. Для VoWiFi включите «Вызовы по Wi-Fi» в настройках линии, если этот пункт доступен, и проверьте звонок через Wi-Fi.")
-                Text("Приложение не может автоматически подтвердить VoLTE, VoWiFi или кодек EVS на этом iPhone.").foregroundStyle(.secondary)
+            Section("通话") {
+                Text("用选定的 SIM 拨号，检查双向声音。若支持 VoWiFi，请在对应线路设置中打开「Wi-Fi 通话」后试拨。")
+                Text("应用无法在这台 iPhone 上自动确认 VoLTE、VoWiFi 或 EVS 编解码。").foregroundStyle(.secondary)
             }
-            Section("Если связь ухудшилась") {
-                Text("На экране «Установка» выберите нужную SIM и откройте «Вернуться к штатному профилю». Для сброса снова включите Wi-Fi и LocalDevVPN.")
+            Section("如果连接变差") {
+                Text("在「安装」页选择对应 SIM，打开「恢复原生配置」。重置前请重新打开 Wi-Fi 和 LocalDevVPN。")
             }
-        }.carrierScreen().navigationTitle("Проверка связи").navigationBarTitleDisplayMode(.inline)
+        }.carrierScreen().navigationTitle("通信验证").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -307,11 +307,11 @@ struct ConnectionStatusSection: View {
     var body: some View {
         Section {
             if let technology = network.radio.dataTechnology {
-                ValueRow(title: "Сеть линии данных", value: technology)
+                ValueRow(title: "数据线路网络", value: technology)
             }
-            ValueRow(title: "Сетевой маршрут", value: network.route)
-        } header: { Text("Сейчас на iPhone") } footer: {
-            Text("Маршрут учитывает VPN. Это не проверка доступа в интернет.")
+            ValueRow(title: "网络路由", value: network.route)
+        } header: { Text("iPhone 当前状态") } footer: {
+            Text("路由会计算 VPN，不代表能上网。")
         }
         .onAppear { visible = true; network.start() }
         .onDisappear { visible = false; network.stop() }

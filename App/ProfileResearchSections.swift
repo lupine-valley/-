@@ -14,20 +14,20 @@ struct ProfileResearchSections: View {
 
     var body: some View {
         Section {
-            forecast("VoLTE", key: \.volte, yes: "Включён по умолчанию", no: "Выключен по умолчанию")
-            forecast("VoWiFi", key: \.wifiWithoutEntitlement, yes: "Без подтверждения оператора-донора", no: "Нужно подтверждение оператора-донора")
-            forecast("EVS", key: \.evs, yes: "Есть в настройках", no: "Нет в списке кодеков")
-            forecast("5G", key: \.fiveGSwitch, yes: "Переключатель доступен", no: "Переключатель скрыт")
-        } header: { Text("Настройки в пакете") } footer: {
-            Text("Эти параметры записаны в профиле. Работу VoLTE, VoWiFi и 5G определяют также SIM и сеть оператора.")
+            forecast("VoLTE", key: \.volte, yes: "默认开启", no: "默认关闭")
+            forecast("VoWiFi", key: \.wifiWithoutEntitlement, yes: "无需源运营商确认", no: "需要源运营商确认")
+            forecast("EVS", key: \.evs, yes: "设置中有", no: "不在编解码列表中")
+            forecast("5G", key: \.fiveGSwitch, yes: "开关可用", no: "开关隐藏")
+        } header: { Text("包内设置") } footer: {
+            Text("这些参数写在配置里。VoLTE、VoWiFi 和 5G 能否使用还取决于 SIM 和运营商网络。")
         }
         Section {
             OperatorFilterPicker()
-            Label(candidate ? "В подборке для России" : "Не входит в подборку",
+            Label(candidate ? "在俄罗斯适配列表中" : "不在适配列表中",
                   systemImage: candidate ? "checklist" : "info.circle")
                 .foregroundStyle(candidate ? CarrierStyle.accent : Color.secondary)
             if notes.isEmpty {
-                Text("Нет сведений о работе с этим оператором.").font(.subheadline).foregroundStyle(.secondary)
+                Text("没有该运营商的适配信息。").font(.subheadline).foregroundStyle(.secondary)
             }
             ForEach(notes) { note in
                 VStack(alignment: .leading, spacing: 8) {
@@ -40,12 +40,12 @@ struct ProfileResearchSections: View {
                 Label(blocker, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(.orange)
             }
             if model.device == nil {
-                Text("Подключите iPhone, чтобы уточнить совместимость.").font(.footnote).foregroundStyle(.secondary)
+                Text("连接 iPhone 后可确认兼容性。").font(.footnote).foregroundStyle(.secondary)
             }
-            if model.catalog.researchError != nil { Text("Не удалось загрузить описания профилей.").foregroundStyle(.orange) }
-        } header: { Text("Российские операторы") }
+            if model.catalog.researchError != nil { Text("配置说明加载失败。").foregroundStyle(.orange) }
+        } header: { Text("俄罗斯运营商") }
         Section {
-            DisclosureGroup("Все настройки") {
+            DisclosureGroup("全部设置") {
                 ForEach(research.rows(for: profile, hardware: model.device?.hardware)) { row in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(row.title).font(.subheadline)
@@ -53,7 +53,7 @@ struct ProfileResearchSections: View {
                     }
                 }
                 if research.rows(for: profile, hardware: model.device?.hardware).isEmpty {
-                    Text("Нет данных для этой модели iPhone.").foregroundStyle(.secondary)
+                    Text("没有该 iPhone 型号的数据。").foregroundStyle(.secondary)
                 }
             }
         }
@@ -61,7 +61,7 @@ struct ProfileResearchSections: View {
     private func forecast(_ title: String, key: KeyPath<ProfileCapabilities, Bool?>, yes: String, no: String) -> some View {
         let settings = research.settings(for: profile, hardware: model.device?.hardware)
         let values = Set(settings.map { $0[keyPath: key] })
-        let text = values.count > 1 ? "Зависит от модели iPhone" : values.first.flatMap { $0 }.map { $0 ? yes : no } ?? "Не указано"
+        let text = values.count > 1 ? "取决于 iPhone 型号" : values.first.flatMap { $0 }.map { $0 ? yes : no } ?? "未指定"
         return VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.subheadline.weight(.semibold))
             Text(text).font(.subheadline).foregroundStyle(.secondary)

@@ -24,11 +24,11 @@ struct RadioSnapshot: Equatable {
 enum DiagnosticMode: String, CaseIterable, Identifiable {
     case registration, call
     var id: String { rawValue }
-    var title: String { self == .registration ? "Регистрация" : "Звонок" }
+    var title: String { self == .registration ? "注册" : "通话" }
     var instructions: String {
         self == .registration
-            ? "После начала сбора включите авиарежим на 10 секунд, оставив Wi-Fi включённым, затем выключите авиарежим. Вернитесь в приложение. При обрыве оно попробует подключиться снова."
-            : "После начала сбора позвоните на другой номер и вернитесь в приложение. Не выключайте Wi-Fi и LocalDevVPN во время проверки."
+            ? "开始采集后，保持 Wi-Fi 开启，打开飞行模式 10 秒再关闭。回到应用；如果连接中断，应用会尝试重连。"
+            : "开始采集后拨打另一个号码，然后回到应用。验证期间不要关闭 Wi-Fi 和 LocalDevVPN。"
     }
 }
 
@@ -37,10 +37,10 @@ struct DiagnosticFieldCoverage {
     var redacted = 0
     var decoded = 0
     var status: String {
-        if decoded > 0 { return "Получено" }
-        if redacted > 0 { return "Скрыто iOS" }
-        if seen > 0 { return "Нет результата" }
-        return "Событий не было"
+        if decoded > 0 { return "已获取" }
+        if redacted > 0 { return "iOS 已隐藏" }
+        if seen > 0 { return "无结果" }
+        return "没有事件"
     }
 }
 
@@ -57,12 +57,12 @@ struct DiagnosticStreamStats {
         !availableMetrics.isDisjoint(with: [.imsVoice, .imsWiFi, .imsServices, .rsrp, .sinr, .sdpCodec, .callNetwork])
     }
     var explanation: String {
-        if total == 0 { return "iPhone не передал события журнала." }
-        if commCenter == 0 { return "Журнал доступен, но событий сотовой связи нет." }
+        if total == 0 { return "iPhone 没有返回日志事件。" }
+        if commCenter == 0 { return "日志可用，但没有蜂窝事件。" }
         if parsed == 0 {
-            return redacted > 0 ? "События связи получены, но iOS скрыла часть значений. Показатели не распознаны." : "События связи получены, но нужных показателей в них нет."
+            return redacted > 0 ? "已收到通信事件，但 iOS 隐藏了部分数值，指标未能解析。" : "已收到通信事件，但其中没有所需指标。"
         }
-        return hasDetailedMetrics ? "Получена часть показателей связи." : "Получены только общие сведения о сети. IMS, сигнал и параметры звонка недоступны."
+        return hasDetailedMetrics ? "只拿到了部分通信指标。" : "只拿到网络概要，IMS、信号和通话参数不可用。"
     }
 }
 

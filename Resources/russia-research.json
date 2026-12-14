@@ -1,187 +1,187 @@
 {
-  "sources": [
-    {
-      "id": "carriersim",
-      "title": "CarrierSIM: рекомендации и результаты проверок",
-      "url": "https://github.com/ios-bundles/CarrierSIM/blob/feb9e2fd6887228ade281c4733866e98df416047/README.md",
-      "checked": "2026-11-15"
-    },
-    {
-      "id": "selector",
-      "title": "CarrierSelector: совместимость Wi-Fi Calling с МТС",
-      "url": "https://github.com/carrierselector/CarrierSelector/blob/0c5b3ba2fab9f3142171b79f3d680ba5be4440ef/carrier_app.py#L1125-L1140",
-      "checked": "2026-11-15"
-    }
-  ],
-  "rules": [
-    {
-      "identifier": "com.apple.Vodafone_ro",
-      "versions": [
-        "72.0",
-        "73.0"
-      ],
-      "operators": [
-        "mts"
-      ],
-      "candidate": true,
-      "reason": "Основной кандидат для проверки VoWiFi на МТС: этот пакет выбран в настройках CarrierSIM. Есть отчёт о звонке через Wi-Fi на iPhone 17.",
-      "limitations": [
-        "Работа в роуминге может отличаться. Объединение вызовов использует сервер оператора-донора."
-      ],
-      "sourceIDs": [
-        "carriersim",
-        "selector"
-      ],
-      "scope": "В источнике нет точной версии пакета. Для версий нашего каталога это кандидат для повторной проверки, а не подтверждённый результат. CarrierSelector отдельно указывает 73.0 для МТС.",
-      "summary": "Вариант для звонков по Wi-Fi на МТС."
-    },
-    {
-      "identifier": "com.apple.Vodafone_hu",
-      "versions": [
-        "72.0",
-        "73.0"
-      ],
-      "operators": [
-        "megafon",
-        "beeline",
-        "t2",
-        "yota",
-        "other"
-      ],
-      "candidate": true,
-      "reason": "Базовый пакет CarrierSIM для российских SIM, кроме МТС. Имеет смысл сравнить VoWiFi, VoLTE и EVS со штатным профилем.",
-      "limitations": [
-        "МегаФон: SMS по Wi-Fi могут работать нестабильно.",
-        "Билайн: подключите VoWiFi на своём номере.",
-        "T2: доступность VoWiFi зависит от сети.",
-        "Yota и другие виртуальные операторы: доступность услуг зависит от тарифа и сети."
-      ],
-      "sourceIDs": [
-        "carriersim"
-      ],
-      "scope": "В источнике нет точной версии пакета. Для версий нашего каталога это кандидат для повторной проверки, а не подтверждённый результат.",
-      "summary": "Вариант для VoWiFi, VoLTE и EVS на российских SIM, кроме МТС."
-    },
-    {
-      "identifier": "com.apple.MTS_ua",
-      "versions": [
-        "72.0",
-        "73.0"
-      ],
-      "operators": [
-        "t2"
-      ],
-      "candidate": true,
-      "reason": "Альтернатива для T2: в CarrierSIM описаны сообщения о регистрации VoWiFi с этим пакетом.",
-      "limitations": [
-        "Результат зависит от региона и доступности VoWiFi у T2. Для МТС России этот вариант не подобран."
-      ],
-      "sourceIDs": [
-        "carriersim"
-      ],
-      "scope": "В источнике нет точной версии пакета. Для версий нашего каталога это кандидат для повторной проверки, а не подтверждённый результат.",
-      "summary": "Вариант для звонков по Wi-Fi на T2."
-    },
-    {
-      "identifier": "com.apple.Telia_az",
-      "versions": [
-        "72.0",
-        "73.0"
-      ],
-      "operators": [
-        "t2"
-      ],
-      "candidate": true,
-      "reason": "Альтернатива для T2: упомянут среди пакетов с сообщениями о работе VoWiFi.",
-      "limitations": [
-        "Доступность зависит от региона и вашего номера."
-      ],
-      "sourceIDs": [
-        "carriersim"
-      ],
-      "scope": "В источнике нет точной версии пакета. Для версий нашего каталога это кандидат для повторной проверки, а не подтверждённый результат.",
-      "summary": "Ещё один вариант для звонков по Wi-Fi на T2."
-    },
-    {
-      "identifier": "com.apple.Telia_dk",
-      "versions": [
-        "68.0"
-      ],
-      "operators": [
-        "mts"
-      ],
-      "candidate": true,
-      "reason": "Кандидат для МТС: CarrierSelector указывает совместимые параметры шифрования VoWiFi именно у версии 68.0.",
-      "limitations": [
-        "Доступен не для всех моделей iPhone."
-      ],
-      "sourceIDs": [
-        "selector"
-      ],
-      "scope": "Сведения относятся к 68.0. На 72.0 и 73.0 их переносить нельзя.",
-      "summary": "Версия 68.0 подходит по настройкам VoWiFi для МТС."
-    },
-    {
-      "identifier": "com.apple.Telia_dk",
-      "versions": [
-        "72.0",
-        "73.0"
-      ],
-      "operators": [
-        "mts"
-      ],
-      "candidate": false,
-      "reason": "Не включён в отбор для МТС: CarrierSelector указывает несовместимость шифров VoWiFi у Telia_dk 69–73 со шлюзом МТС.",
-      "limitations": [],
-      "sourceIDs": [
-        "selector"
-      ],
-      "scope": "Ограничение касается VoWiFi на МТС, а не всех функций и операторов.",
-      "summary": "VoWiFi на МТС: настройки шифрования несовместимы со шлюзом оператора."
-    },
-    {
-      "identifier": "com.apple.Nova_is",
-      "versions": [
-        "72.0.1",
-        "73.0"
-      ],
-      "operators": [
-        "t2"
-      ],
-      "candidate": false,
-      "reason": "Не включён в обычный отбор: описанный сценарий T2 требовал отдельной настройки DNS/ePDG.",
-      "limitations": [
-        "Приложение такую настройку не выполняет."
-      ],
-      "sourceIDs": [
-        "carriersim"
-      ],
-      "scope": "В источнике нет точной версии пакета. Для версий нашего каталога это кандидат для повторной проверки, а не подтверждённый результат.",
-      "summary": "Для VoWiFi на T2 нужна дополнительная настройка DNS/ePDG."
-    },
-    {
-      "identifier": "com.apple.Vodafone_tr",
-      "versions": [
-        "72.0.1",
-        "72.1",
-        "73.0"
-      ],
-      "operators": [
-        "mts",
-        "megafon",
-        "beeline",
-        "t2",
-        "yota",
-        "other"
-      ],
-      "candidate": false,
-      "reason": "Не включён в отбор: местный номер активации iMessage/FaceTime в пакете создаёт риск повторной активации из РФ.",
-      "limitations": [],
-      "sourceIDs": [
-        "carriersim"
-      ],
-      "scope": "Ограничение дополнительно проверяется по полю номера активации в выбранном пакете.",
-      "summary": "Возможны проблемы с активацией iMessage и FaceTime из России."
-    }
-  ]
+ "sources": [
+  {
+   "id": "carriersim",
+   "title": "CarrierSIM：建议与验证结果",
+   "url": "https://github.com/ios-bundles/CarrierSIM/blob/feb9e2fd6887228ade281c4733866e98df416047/README.md",
+   "checked": "2026-11-15"
+  },
+  {
+   "id": "selector",
+   "title": "CarrierSelector：Wi-Fi 通话与 MTS 的兼容性",
+   "url": "https://github.com/carrierselector/CarrierSelector/blob/0c5b3ba2fab9f3142171b79f3d680ba5be4440ef/carrier_app.py#L1125-L1140",
+   "checked": "2026-11-15"
+  }
+ ],
+ "rules": [
+  {
+   "identifier": "com.apple.Vodafone_ro",
+   "versions": [
+    "72.0",
+    "73.0"
+   ],
+   "operators": [
+    "mts"
+   ],
+   "candidate": true,
+   "reason": "MTS 上验证 VoWiFi 的主要候选：CarrierSIM 的设置里选用的就是这个包，并有 iPhone 17 通过 Wi-Fi 通话的报告。",
+   "limitations": [
+    "漫游时表现可能不同。通话合并使用源运营商的服务器。"
+   ],
+   "sourceIDs": [
+    "carriersim",
+    "selector"
+   ],
+   "scope": "来源中没有精确的包版本。对目录中的版本来说，这只是待复测的候选，不是已确认的结论。 CarrierSelector 另外标出了 MTS 的 73.0。",
+   "summary": "MTS 的 Wi-Fi 通话备选方案。"
+  },
+  {
+   "identifier": "com.apple.Vodafone_hu",
+   "versions": [
+    "72.0",
+    "73.0"
+   ],
+   "operators": [
+    "megafon",
+    "beeline",
+    "t2",
+    "yota",
+    "other"
+   ],
+   "candidate": true,
+   "reason": "CarrierSIM 为 MTS 以外的俄罗斯 SIM 提供的基础包。值得把 VoWiFi、VoLTE 和 EVS 与原生配置对比。",
+   "limitations": [
+    "MegaFon：Wi-Fi 短信可能不稳定。",
+    "Beeline：请在自己的号码上开通 VoWiFi。",
+    "T2：VoWiFi 可用性取决于网络。",
+    "Yota 及其他虚拟运营商：服务可用性取决于套餐和网络。"
+   ],
+   "sourceIDs": [
+    "carriersim"
+   ],
+   "scope": "来源中没有精确的包版本。对目录中的版本来说，这只是待复测的候选，不是已确认的结论。",
+   "summary": "MTS 以外的俄罗斯 SIM 上用于 VoWiFi、VoLTE 和 EVS 的方案。"
+  },
+  {
+   "identifier": "com.apple.MTS_ua",
+   "versions": [
+    "72.0",
+    "73.0"
+   ],
+   "operators": [
+    "t2"
+   ],
+   "candidate": true,
+   "reason": "T2 的替代方案：CarrierSIM 中有使用该包注册 VoWiFi 的报告。",
+   "limitations": [
+    "结果取决于地区和 T2 的 VoWiFi 覆盖。这个方案不是为俄罗斯 MTS 准备的。"
+   ],
+   "sourceIDs": [
+    "carriersim"
+   ],
+   "scope": "来源中没有精确的包版本。对目录中的版本来说，这只是待复测的候选，不是已确认的结论。",
+   "summary": "T2 的 Wi-Fi 通话备选方案。"
+  },
+  {
+   "identifier": "com.apple.Telia_az",
+   "versions": [
+    "72.0",
+    "73.0"
+   ],
+   "operators": [
+    "t2"
+   ],
+   "candidate": true,
+   "reason": "T2 的替代方案：被列为有 VoWiFi 使用报告的包之一。",
+   "limitations": [
+    "可用性取决于地区和你的号码。"
+   ],
+   "sourceIDs": [
+    "carriersim"
+   ],
+   "scope": "来源中没有精确的包版本。对目录中的版本来说，这只是待复测的候选，不是已确认的结论。",
+   "summary": "T2 的另一个 Wi-Fi 通话方案。"
+  },
+  {
+   "identifier": "com.apple.Telia_dk",
+   "versions": [
+    "68.0"
+   ],
+   "operators": [
+    "mts"
+   ],
+   "candidate": true,
+   "reason": "MTS 的候选：CarrierSelector 指出 68.0 这个版本的 VoWiFi 加密参数是兼容的。",
+   "limitations": [
+    "并非所有 iPhone 型号都可用。"
+   ],
+   "sourceIDs": [
+    "selector"
+   ],
+   "scope": "信息只针对 68.0，不能套用到 72.0 和 73.0。",
+   "summary": "68.0 的 VoWiFi 参数适用于 MTS。"
+  },
+  {
+   "identifier": "com.apple.Telia_dk",
+   "versions": [
+    "72.0",
+    "73.0"
+   ],
+   "operators": [
+    "mts"
+   ],
+   "candidate": false,
+   "reason": "未纳入 MTS 的筛选：CarrierSelector 指出 Telia_dk 69–73 的 VoWiFi 加密与 MTS 网关不兼容。",
+   "limitations": [],
+   "sourceIDs": [
+    "selector"
+   ],
+   "scope": "这一限制只涉及 MTS 的 VoWiFi，不影响全部功能和其他运营商。",
+   "summary": "MTS 的 VoWiFi：加密设置与运营商网关不兼容。"
+  },
+  {
+   "identifier": "com.apple.Nova_is",
+   "versions": [
+    "72.0.1",
+    "73.0"
+   ],
+   "operators": [
+    "t2"
+   ],
+   "candidate": false,
+   "reason": "未纳入常规筛选：所述 T2 场景需要单独配置 DNS/ePDG。",
+   "limitations": [
+    "本应用不执行这类配置。"
+   ],
+   "sourceIDs": [
+    "carriersim"
+   ],
+   "scope": "来源中没有精确的包版本。对目录中的版本来说，这只是待复测的候选，不是已确认的结论。",
+   "summary": "T2 的 VoWiFi 需要额外配置 DNS/ePDG。"
+  },
+  {
+   "identifier": "com.apple.Vodafone_tr",
+   "versions": [
+    "72.0.1",
+    "72.1",
+    "73.0"
+   ],
+   "operators": [
+    "mts",
+    "megafon",
+    "beeline",
+    "t2",
+    "yota",
+    "other"
+   ],
+   "candidate": false,
+   "reason": "未纳入筛选：包内含有本地 iMessage/FaceTime 激活号码，从俄罗斯激活有重复激活的风险。",
+   "limitations": [],
+   "sourceIDs": [
+    "carriersim"
+   ],
+   "scope": "这一限制会通过所选包的激活号码字段进一步核对。",
+   "summary": "从俄罗斯激活 iMessage 和 FaceTime 可能有问题。"
+  }
+ ]
 }

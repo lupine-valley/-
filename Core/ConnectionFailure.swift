@@ -9,33 +9,33 @@ struct ConnectionFailure: LocalizedError {
     var subcode: Int32? = nil
     var title: String {
         switch reason {
-        case .missingPairing: return "Нужен ключ подключения"
-        case .locked: return "Разблокируйте iPhone"
-        case .invalidPairing: return "Не удалось использовать pairing"
-        case .keychain: return "Ключ подключения недоступен"
-        case .developerMode: return "Нужен режим разработчика"
-        case .transport: return "Нет соединения с iPhone"
-        case .timeout: return "iPhone не ответил вовремя"
-        case .secureConnection: return "Защищённое соединение не установлено"
-        case .service: return "Операция не выполнена"
+        case .missingPairing: return "需要连接密钥"
+        case .locked: return "解锁 iPhone"
+        case .invalidPairing: return "无法使用配对"
+        case .keychain: return "连接密钥不可用"
+        case .developerMode: return "需要开发者模式"
+        case .transport: return "无法连接 iPhone"
+        case .timeout: return "iPhone 未及时响应"
+        case .secureConnection: return "未建立加密连接"
+        case .service: return "操作未完成"
         }
     }
     var errorDescription: String? {
         switch reason {
-        case .missingPairing: return "Откройте настройки подключения и создайте или импортируйте Remote Pairing этого iPhone."
-        case .locked: return "Разблокируйте устройство и повторите подключение."
-        case .invalidPairing: return "Откройте настройки подключения и создайте ключ заново или импортируйте Remote Pairing именно этого iPhone."
-        case .keychain: return "Разблокируйте iPhone и повторите попытку. Если ошибка сохраняется, откройте настройки подключения."
-        case .developerMode: return "Включите режим разработчика в Настройках → Конфиденциальность и безопасность, затем повторите подключение."
-        case .transport, .timeout: return "Проверьте Wi-Fi и LocalDevVPN, доступ приложения к локальной сети и повторите подключение."
-        case .secureConnection: return "Повторите подключение с включённым LocalDevVPN. Если ошибка сохраняется, проверьте pairing в настройках подключения."
-        case .service: return "Повторно прочитайте данные iPhone. Если профиль уже отправлен, сначала проверьте результат после перезагрузки."
+        case .missingPairing: return "打开连接设置，创建或导入这台 iPhone 的 Remote Pairing。"
+        case .locked: return "解锁设备后重新连接。"
+        case .invalidPairing: return "打开连接设置重新创建密钥，或导入这台 iPhone 的 Remote Pairing。"
+        case .keychain: return "解锁 iPhone 后重试；如果仍然报错，请打开连接设置。"
+        case .developerMode: return "在 设置 → 隐私与安全性 中开启开发者模式，然后重新连接。"
+        case .transport, .timeout: return "检查 Wi-Fi、LocalDevVPN 以及应用的本地网络权限，然后重新连接。"
+        case .secureConnection: return "打开 LocalDevVPN 后重新连接；如果仍然报错，请在连接设置中检查配对。"
+        case .service: return "重新读取 iPhone 数据。如果配置已写入，请先重启并验证结果。"
         }
     }
     var needsPairing: Bool { reason == .missingPairing || reason == .invalidPairing || reason == .keychain }
     var technical: String? {
         guard let code else { return nil }
-        return "\(operation ?? "Подключение") · \(code)/\(subcode ?? 0)"
+        return "\(operation ?? "连接") · \(code)/\(subcode ?? 0)"
     }
     static func ffi(operation: String, code: Int32, subcode: Int32) -> Self {
         let reason: Reason

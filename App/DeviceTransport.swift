@@ -12,7 +12,7 @@ final class DeviceTransport {
     init(pairingURL: URL) throws {
         idevice_set_global_timeout(30)
         var pairing: OpaquePointer?
-        try Self.check(rp_pairing_file_read(pairingURL.path, &pairing), operation: "Pairing-файл")
+        try Self.check(rp_pairing_file_read(pairingURL.path, &pairing), operation: "配对文件")
         defer { if let pairing { rp_pairing_file_free(pairing) } }
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
@@ -26,7 +26,7 @@ final class DeviceTransport {
                                            "CarrierSelector", pairing, nil, nil, &adapter, &handshake)
                 }
             }
-            try Self.check(error, operation: "Туннель LocalDevVPN")
+            try Self.check(error, operation: "LocalDevVPN 隧道")
             try Self.check(lockdownd_connect_rsd(adapter, handshake, &lockdown), operation: "Lockdown")
         } catch { close(); throw error }
     }
@@ -49,19 +49,19 @@ final class DeviceTransport {
         var node: UnsafeMutableRawPointer?
         let error = key.map { lockdownd_get_value(lockdown, $0, nil, &node) }
             ?? lockdownd_get_value(lockdown, nil, nil, &node)
-        try Self.check(error, operation: "Чтение устройства")
-        guard let node else { throw CarrierError.message("Пустой ответ Lockdown.") }
+        try Self.check(error, operation: "读取设备")
+        guard let node else { throw CarrierError.message("Lockdown 返回为空。") }
         defer { plist_free(node) }
         var xml: UnsafeMutablePointer<CChar>?
         var size: UInt32 = 0
         _ = plist_to_xml(node, &xml, &size)
-        guard let xml else { throw CarrierError.message("Не удалось прочитать ответ устройства.") }
+        guard let xml else { throw CarrierError.message("读取设备响应失败。") }
         defer { plist_mem_free(xml) }
         return try PropertyListSerialization.propertyList(from: Data(bytes: xml, count: Int(size)), format: nil)
     }
 
     func snapshot() throws -> DeviceSnapshot {
-        guard var values = try value() as? [String: Any] else { throw CarrierError.message("Некорректный ответ iPhone.") }
+        guard var values = try value() as? [String: Any] else { throw CarrierError.message("iPhone 响应格式不正确。") }
         values["CarrierBundleInfoArray"] = try value("CarrierBundleInfoArray")
         for key in ["InternationalMobileSubscriberIdentity", "IntegratedCircuitCardIdentity", "IntegratedCircuitCardIdentifier"] {
             for suffix in ["", "2"] where values[key + suffix] == nil {
@@ -76,8 +76,8 @@ final class DeviceTransport {
                   receive: ([DiagnosticReading], DiagnosticStreamStats) -> Void) throws {
         if session.isStopped { return }
         var client: OpaquePointer?
-        try Self.check(os_trace_relay_connect_rsd(adapter, handshake, &client), operation: "Подключение диагностики")
-        guard let connected = client, let adapter else { throw CarrierError.message("Служба журнала недоступна на этом iPhone.") }
+        try Self.check(os_trace_relay_connect_rsd(adapter, handshake, &client), operation: "连接诊断")
+        guard let connected = client, let adapter else { throw CarrierError.message("这台 iPhone 上日志服务不可用。") }
         defer { if let client { os_trace_relay_free(client) } }
         // No FFI operation below borrows adapter itself: trace owns a separate stream.
         session.arm {
@@ -86,8 +86,8 @@ final class DeviceTransport {
         defer { session.disarm() }
         var receiver: OpaquePointer?
         client = nil // start_trace consumes its client on both success and failure.
-        try Self.check(os_trace_relay_start_trace(connected, &receiver, nil), operation: "Запуск журнала")
-        guard let receiver else { throw CarrierError.message("iPhone не вернул поток журнала.") }
+        try Self.check(os_trace_relay_start_trace(connected, &receiver, nil), operation: "启动日志")
+        guard let receiver else { throw CarrierError.message("iPhone 没有返回日志流。") }
         defer { os_trace_relay_receiver_free(receiver) }
         if session.isStopped { return }
         ready()
@@ -100,7 +100,7 @@ final class DeviceTransport {
                 if let error { idevice_error_free(error) }
                 break
             }
-            try Self.check(error, operation: "Чтение журнала")
+            try Self.check(error, operation: "读取日志")
             guard let entry else { continue }
             let process = entry.pointee.filename.map { String(cString: $0) } ?? ""
             let category = entry.pointee.label?.pointee.category.map { String(cString: $0) } ?? ""
@@ -148,34 +148,34 @@ final class DeviceTransport {
             if let error = afc_remove_path_and_contents(afc, staging) { idevice_error_free(error) }
         }
         var file: OpaquePointer?
-        try Self.check(afc_file_open(afc, staging, AfcWrOnly, &file), operation: "Подготовка пакета")
+        try Self.check(afc_file_open(afc, staging, AfcWrOnly, &file), operation: "准备安装包")
         do {
             try payload.withUnsafeBytes { buffer in
-                try Self.check(afc_file_write(file, buffer.bindMemory(to: UInt8.self).baseAddress, payload.count), operation: "Передача профиля")
+                try Self.check(afc_file_write(file, buffer.bindMemory(to: UInt8.self).baseAddress, payload.count), operation: "传输配置")
             }
         } catch {
             if let error = afc_file_close(file) { idevice_error_free(error) }
             throw error
         }
-        try Self.check(afc_file_close(file), operation: "Завершение передачи")
+        try Self.check(afc_file_close(file), operation: "完成传输")
 
         let optionsXML = try PropertyListSerialization.data(fromPropertyList: ["PackageType": "CarrierBundle"], format: .xml, options: 0)
         var options: UnsafeMutableRawPointer?
         optionsXML.withUnsafeBytes { bytes in
             _ = plist_from_xml(bytes.bindMemory(to: CChar.self).baseAddress, UInt32(optionsXML.count), &options)
         }
-        guard let options else { throw CarrierError.message("Не удалось подготовить параметры IPCC.") }
+        guard let options else { throw CarrierError.message("准备 IPCC 参数失败。") }
         defer { plist_free(options) }
         try beforeDispatch()
         // Deliberately one attempt. A lost response is not proof of failure.
-        try Self.check(installation_proxy_install(installer, staging, options), operation: "Отправка IPCC")
+        try Self.check(installation_proxy_install(installer, staging, options), operation: "发送 IPCC")
     }
 
     /// 让 iPhone 重启，让新装入的运营商包真正被 CommCenter 加载。
     func restartDevice() throws {
         var client: OpaquePointer?
-        try Self.check(diagnostics_relay_client_connect_rsd(adapter, handshake, &client), operation: "Диагностика")
+        try Self.check(diagnostics_relay_client_connect_rsd(adapter, handshake, &client), operation: "诊断")
         defer { if let client { diagnostics_relay_client_free(client) } }
-        try Self.check(diagnostics_relay_client_restart(client), operation: "Перезагрузка")
+        try Self.check(diagnostics_relay_client_restart(client), operation: "重启")
     }
 }
