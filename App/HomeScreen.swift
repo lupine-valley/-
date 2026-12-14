@@ -217,8 +217,8 @@ struct FlashWizardView: View {
 
     private let steps = ["网络通道", "写入卡槽", "刷入配置", "重启验证"]
 
-    private var profile: CarrierProfile? {
-        model.catalog.available(for: model.device).first(where: { $0.identifier == op.identifier })
+    private var template: EmbeddedCarrierTemplate? {
+        EmbeddedCarrierTemplate.all.first(where: { $0.identifier == op.identifier })
     }
 
     private var targetLines: [SIMLine] {
@@ -296,17 +296,13 @@ struct FlashWizardView: View {
                 }
             }
             ValueRow(title: "目标 PLMN", value: op.plmn)
-            if !model.catalog.isDownloaded {
-                Button("下载配置文件目录") { model.downloadCatalog() }.buttonStyle(CarrierActionStyle())
-                if let p = model.downloadProgress { ProgressView(value: p.fraction ?? 0) }
-            }
             Button("下一步") { step = 2 }
                 .buttonStyle(CarrierActionStyle())
-                .disabled(lineID.isEmpty || profile == nil || !model.catalog.isDownloaded)
+                .disabled(lineID.isEmpty || template == nil || !loopback.isConnected)
         } header: {
             Text("② 选择写入卡槽")
         } footer: {
-            Text(profile == nil ? "当前设备/系统版本无匹配配置文件，请在「配置库」手动选择。" : "目标包：\(profile?.name ?? "") · v\(profile?.version ?? "")")
+            Text(template == nil ? "当前包缺少该运营商内置素材，请进「安装配置」选择其他网络。" : "目标包：内置 CarrierLab 内核 + \(template?.displayName ?? "") 国行显示层（离线可用）")
         }
     }
 
@@ -316,7 +312,7 @@ struct FlashWizardView: View {
                 ProgressView(model.status)
             } else {
                 Label("CarrierLab 5G SA/VoNR 全开 · 国行原生显示", systemImage: "checkmark.shield")
-                ValueRow(title: "目标包", value: profile?.name ?? "—")
+                ValueRow(title: "目标包", value: template?.displayName ?? "—")
                 ValueRow(title: "写入 SIM", value: targetLines.first(where: { $0.id == lineID })?.maskedIdentity ?? "—")
                 Button("开始刷入", role: .destructive) { confirmFlash = true }
                     .buttonStyle(CarrierActionStyle()).disabled(model.receipt != nil)
@@ -350,27 +346,30 @@ struct FlashWizardView: View {
     }
 
     private func flash() {
-        guard let profile = profile, let line = targetLines.first(where: { $0.id == lineID }) else { return }
-        model.install(profile, line: line)
+        guard let template, let line = targetLines.first(where: { $0.id == lineID }) else { return }
+        model.installEmbedded(template, line: line, showSA: true)
     }
 }
 
 // MARK: - 强刷模式页
 struct ForceFlashView: View {
     @EnvironmentObject private var model: AppModel
-    @ViewState<String> private var selectedIdentifier = "com.apple.ChinaTelecom_USIM_cn"
+    @ObservedObject private var loopback = LoopbackManager.shared
+    @ViewState<String> private var selectedPLMN = "46011"
     @ViewState<String> private var customCode = ""
     @ViewState<String> private var lineID = ""
     @ViewState<Bool> private var confirm = false
 
-    private var candidates: [CarrierProfile] {
-        let base = model.catalog.available(for: model.device)
+    private var candidates: [EmbeddedCarrierTemplate] {
+        let base = EmbeddedCarrierTemplate.all
         if customCode.isEmpty { return base }
-        return base.filter { $0.name.contains(customCode) || $0.identifier.contains(customCode) }
+        return base.filter {
+            $0.displayName.contains(customCode) || $0.plmn.contains(customCode) || $0.identifier.contains(customCode)
+        }
     }
 
-    private var selectedProfile: CarrierProfile? {
-        candidates.first(where: { $0.identifier == selectedIdentifier })
+    private var selectedProfile: EmbeddedCarrierTemplate? {
+        candidates.first(where: { $0.plmn == selectedPLMN }) ?? candidates.first
     }
 
     private var lines: [SIMLine] { model.device?.lines ?? [] }
@@ -388,12 +387,12 @@ struct ForceFlashView: View {
                 }
 
                 Section("目标配置文件") {
-                    Picker("配置文件", selection: $selectedIdentifier) {
+                    Picker("配置文件", selection: $selectedPLMN) {
                         ForEach(candidates) { p in
-                            Text(p.name).tag(p.identifier)
+                            Text("\(p.displayName) · \(p.plmn)").tag(p.plmn)
                         }
                     }
-                    TextField("自定义运营商代码（MCC/MNC 或名称）", text: $customCode)
+                    TextField("过滤运营商（名称 / MCC-MNC）", text: $customCode)
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled()
                 }
 
@@ -420,9 +419,10 @@ struct ForceFlashView: View {
                 Section {
                     Button("强制刷入", role: .destructive) { confirm = true }
                         .buttonStyle(CarrierActionStyle())
-                        .disabled(selectedProfile == nil || lineID.isEmpty || model.receipt != nil || !model.catalog.isDownloaded)
-                    if !model.catalog.isDownloaded {
-                        Button("先下载配置文件目录") { model.downloadCatalog() }.buttonStyle(CarrierActionStyle())
+                        .disabled(selectedProfile == nil || lineID.isEmpty || model.receipt != nil || !model.hasPairing || !loopback.isConnected)
+                    if !model.hasPairing || !loopback.isConnected {
+                        Text(model.hasPairing ? "回环未连通：先打开 LocalDevVPN" : "还没导入配对文件：去「安装配置」页导入")
+                            .font(.caption).foregroundStyle(.orange)
                     }
                     Button("恢复出厂配置") { model.restoreStock() }
                         .buttonStyle(CarrierActionStyle(prominent: false)).disabled(!model.canRestoreStock)
@@ -445,6 +445,6 @@ struct ForceFlashView: View {
 
     private func flash() {
         guard let profile = selectedProfile, let line = lines.first(where: { $0.id == lineID }) else { return }
-        model.install(profile, line: line)
+        model.installEmbedded(profile, line: line, showSA: true)
     }
 }
