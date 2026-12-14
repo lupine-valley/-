@@ -24,6 +24,7 @@ struct InstallWizardScreen: View {
     @ViewState private var importing = false
     @ViewState private var importError: String?
     @ViewState private var deletingPairing = false
+    @ViewState private var rebootConfirm = false
 
     private var lines: [SIMLine] { model.device?.lines ?? [] }
 
@@ -56,6 +57,12 @@ struct InstallWizardScreen: View {
             .carrierScreen()
             .navigationTitle("安装配置")
             .navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("确认重启这台 iPhone？", isPresented: $rebootConfirm, titleVisibility: .visible) {
+                Button("重启", role: .destructive) { model.rebootDevice() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("回环会断开，iPhone 重启后需要重新打开 LocalDevVPN，再回来点「我已重启 · 验证安装」。")
+            }
             .confirmationDialog("确认执行锁定？", isPresented: $confirm, titleVisibility: .visible) {
                 Button("执行锁定", role: .destructive) { run() }
                 Button("取消", role: .cancel) {}
@@ -200,8 +207,7 @@ struct InstallWizardScreen: View {
             }
             HStack(spacing: 8) {
                 paramBox(template1.plmn)
-                paramBox("D74")
-                paramBox("73.0")
+                paramBox("版本自动递增")
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             if lines.count > 1 {
@@ -256,8 +262,7 @@ struct InstallWizardScreen: View {
                 }
                 HStack(spacing: 8) {
                     paramBox(template2.plmn)
-                    paramBox("D74")
-                    paramBox("73.0")
+                    paramBox("版本自动递增")
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             }
@@ -294,9 +299,20 @@ struct InstallWizardScreen: View {
             .buttonStyle(CarrierActionStyle())
             .disabled(model.busy || targetLine == nil || !loopback.isConnected || model.receipt != nil)
 
-            if model.receipt != nil {
-                Label("已发送，重启 iPhone 后生效", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline).foregroundStyle(.green)
+            if let receipt = model.receipt {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("已写入 v\(receipt.targetVersion) · 等待重启生效", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
+                    if let report = model.installReport {
+                        Text(report == receipt.targetVersion
+                             ? "写入后回读：系统已登记 v\(report)"
+                             : "写入后回读：系统仍报 v\(report)，重启后以验证结果为准")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Button("重启 iPhone（直接下发重启）") { rebootConfirm = true }
+                    .buttonStyle(CarrierActionStyle())
+                    .disabled(model.busy)
                 Button("我已重启 · 验证安装") { model.connect(restartConfirmed: true) }
                     .buttonStyle(CarrierActionStyle(prominent: false))
                     .disabled(model.busy)
@@ -308,7 +324,7 @@ struct InstallWizardScreen: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(v.confirmed ? Color.green : Color.orange)
                     if let a = v.active {
-                        Text("当前生效：\(a.bundleID) · v\(a.version)")
+                        Text("当前生效：\(a.bundleID) · v\(a.version)（目标 v\(model.receipt?.targetVersion ?? "—")）")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Text(v.guidance).font(.caption).foregroundStyle(.secondary)
@@ -326,7 +342,7 @@ struct InstallWizardScreen: View {
         } header: {
             Text("步骤四：点击执行锁定")
         } footer: {
-            Text("整包安装：CarrierLab 提供 5G SA / VoNR / IMS 能力，国行文件覆盖显示层，「关于本机」仍是原生运营商。重启后解锁一次即生效。")
+            Text("整包安装：先打包成官方 .ipcc，再交给 InstallationProxy。CarrierLab 提供 5G SA / VoNR / IMS 能力，国行文件覆盖显示层，「关于本机」仍是原生运营商。必须重启才会加载新包。")
         }
     }
 

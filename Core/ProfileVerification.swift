@@ -11,13 +11,13 @@ struct ProfileVerification {
     var confirmed: Bool { outcome == .verified }
     var title: String {
         switch outcome {
-        case .restartRequired: return "需要重启后再验证"
+        case .restartRequired: return "还没重启，先重启 iPhone"
         case .wrongDevice: return "连接的是另一台 iPhone"
         case .simMissing: return "找不到目标 SIM"
         case .ambiguousSIM: return "无法确定是哪张卡"
         case .unreadableProfile: return "读不到当前生效的配置"
         case .differentProfile: return "生效的是另一个配置包"
-        case .differentVersion: return "配置包版本没对上"
+        case .differentVersion: return "系统重启后仍用旧配置"
         case .verified: return "配置已生效"
         }
     }
@@ -28,7 +28,7 @@ struct ProfileVerification {
         case .simMissing, .ambiguousSIM: return "确认原来那张 SIM 已启用，再重新读一次本机信息。"
         case .unreadableProfile: return "iOS 没有返回可解析的配置信息，再点一次验证。"
         case .differentProfile: return "写入的包没有生效，系统仍用着原来的。可重试，或用「恢复出厂配置」回退。"
-        case .differentVersion: return "运营商包对上了但版本不是写入的那个，说明系统没有接受这次替换。"
+        case .differentVersion: return "写入的版本没有生效：系统仍装载旧包。可按当前版本再写一次（版本会继续递增）；若始终不变，就是这台机器拒收了这次替换。"
         case .verified: return "生效的包与写入的一致。通话和数据还需在系统里另行确认。"
         }
     }

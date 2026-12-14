@@ -33,6 +33,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var status = "Подключите свой iPhone"
     @Published private(set) var lastError: String?
     @Published private(set) var receipt: InstallReceipt?
+    /// 写入后立刻回读到的运营商包版本，用来区分「系统收下了」和「系统当没看见」。
+    @Published private(set) var installReport: String?
     @Published private(set) var receiptUnreadable = false
     let events = PassthroughSubject<OperationEvent, Never>()
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
@@ -77,6 +79,7 @@ final class AppModel: ObservableObject {
         receipt = nil
         verifiedReceipt = nil
         verification = nil
+        installReport = nil
     }
     private func begin(_ message: String, keepsBackgroundTime: Bool = true) -> Bool {
         guard !busy else { return false }
@@ -149,7 +152,7 @@ final class AppModel: ObservableObject {
     }
 
     private func connectWithTunnelUp(restartConfirmed: Bool = false) {
-        guard begin("Подключение через LocalDevVPN…") else { return }
+        guard begin("正在通过 LocalDevVPN 连接 iPhone…") else { return }
         verifiedReceipt = nil; verification = nil
         let pending = receipt
         worker.async {
@@ -172,7 +175,7 @@ final class AppModel: ObservableObject {
                     }
                     self.finish(result?.title ?? "iPhone подключён · данные прочитаны")
                 }
-            } catch { DispatchQueue.main.async { self.device = nil; self.finish("Не удалось подключиться", error: error) } }
+            } catch { DispatchQueue.main.async { self.device = nil; self.finish("连接 iPhone 失败", error: error) } }
         }
     }
     func downloadCatalog() {
@@ -338,10 +341,11 @@ final class AppModel: ObservableObject {
     func installEmbedded(_ template: EmbeddedCarrierTemplate, line: SIMLine, showSA: Bool) {
         guard let expectedDevice = device, receipt == nil, !receiptUnreadable,
               begin("正在组装 CarrierLab 整包…") else { return }
-        verifiedReceipt = nil; verification = nil
+        verifiedReceipt = nil; verification = nil; installReport = nil
         let recordURL = receiptURL
         worker.async {
             var pending: InstallReceipt?
+            var reported: String?
             do {
                 try PairingStore.withFile { pairing in
                     let connection = try DeviceTransport(pairingURL: pairing)
@@ -354,24 +358,34 @@ final class AppModel: ObservableObject {
                     }
                     // 版本必须高于系统当前装载的 bundle，否则 iOS 会静默忽略这次安装。
                     let targetVersion = Self.nextCarrierVersion(after: actualLine.version)
+                    // 沿用这张卡现有的 bundle 标识，否则系统会把新包当成另一个包，永不启用。
+                    let bundleID = actualLine.bundleID.hasPrefix("com.apple.") ? actualLine.bundleID : template.identifier
                     let files = try EmbeddedCarrierLibrary.compose(template: template, showSA: showSA,
-                                                                   version: targetVersion)
+                                                                   version: targetVersion, bundleID: bundleID)
                     try connection.install(files: files, selector: selector) {
                         let record = InstallReceipt(deviceHash: Self.hash(current.udid), selectorHash: Self.hash(selector),
-                                                    targetID: template.identifier, targetVersion: targetVersion,
+                                                    targetID: bundleID, targetVersion: targetVersion,
                                                     previousID: actualLine.bundleID, previousVersion: actualLine.version,
                                                     date: Date(), operation: "embeddedCarrierLab")
                         try FileManager.default.createDirectory(at: recordURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                         try JSONEncoder().encode(record).write(to: recordURL, options: [.atomic, .completeFileProtection])
                         pending = record
                     }
+                    // 写完立刻回读：系统登记了新版本才算真的收下。
+                    reported = (try? connection.snapshot())?.lines.first(where: { $0.id == line.id })?.version
                 }
                 let sent = pending
+                let seen = reported
                 DispatchQueue.main.async {
                     self.receipt = sent
-                    self.finish("CarrierLab 整包已发送。重启 iPhone 后 5G 生效，关于本机仍显示原生运营商。")
+                    self.installReport = seen
+                    if sent != nil, seen == sent?.targetVersion {
+                        self.finish("已写入 v\(seen!) 并已登记，重启 iPhone 后 5G 生效。")
+                    } else {
+                        self.finish("已发送 v\(sent?.targetVersion ?? "—")，系统当前仍报 v\(seen ?? "—")。重启后再验证。")
+                    }
                     self.events.send(OperationEvent(title: template.displayName + " · 原生5G",
-                                                    detail: "CarrierLab 整包已发送 · 重启生效",
+                                                    detail: "CarrierLab 整包已写入 v\(sent?.targetVersion ?? "—") · 重启生效",
                                                     date: Date(),
                                                     context: sent.map { OperationContext(receipt: $0, line: line) }))
                 }
@@ -381,6 +395,19 @@ final class AppModel: ObservableObject {
                     self.receipt = uncertain
                     self.finish(uncertain == nil ? "安装未开始" : "结果未确认，请重启后检查", error: error)
                 }
+            }
+        }
+    }
+
+    /// 用诊断通道让 iPhone 直接重启，省掉用户手动关机再开机。
+    func rebootDevice() {
+        guard !busy, begin("正在通知 iPhone 重启…", keepsBackgroundTime: false) else { return }
+        worker.async {
+            do {
+                try PairingStore.withFile { try DeviceTransport(pairingURL: $0).restartDevice() }
+                DispatchQueue.main.async { self.finish("重启指令已发出，等 iPhone 开机后再点「我已重启 · 验证安装」") }
+            } catch {
+                DispatchQueue.main.async { self.finish("重启没有执行，请手动重启 iPhone", error: error) }
             }
         }
     }

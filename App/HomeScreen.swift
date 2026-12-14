@@ -214,6 +214,7 @@ struct FlashWizardView: View {
     @ViewState<Int> private var step = 0
     @ViewState<String> private var lineID = ""
     @ViewState<Bool> private var confirmFlash = false
+    @ViewState<Bool> private var rebootConfirm = false
 
     private let steps = ["网络通道", "写入卡槽", "刷入配置", "重启验证"]
 
@@ -249,6 +250,12 @@ struct FlashWizardView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("将用官方 InstallationProxy 整包安装到选定 SIM。发送后需重启 iPhone 才会生效。")
+        }
+        .confirmationDialog("确认重启这台 iPhone？", isPresented: $rebootConfirm, titleVisibility: .visible) {
+            Button("重启", role: .destructive) { model.rebootDevice() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("回环会断开，重启后重新打开 LocalDevVPN，再回来验证。")
         }
     }
 
@@ -331,8 +338,20 @@ struct FlashWizardView: View {
     private var verifyStep: some View {
         Section {
             Label("重启后自动复检已保存配置", systemImage: "arrow.triangle.2.circlepath")
-            Button("我已重启 · 验证配置") { model.connect(restartConfirmed: true) }
+            if let receipt = model.receipt {
+                ValueRow(title: "写入版本", value: "v\(receipt.targetVersion)")
+                if let report = model.installReport {
+                    ValueRow(title: "写入后回读", value: "v\(report)")
+                }
+            }
+            Button("重启 iPhone") { rebootConfirm = true }
                 .buttonStyle(CarrierActionStyle()).disabled(model.busy)
+            Button("我已重启 · 验证配置") { model.connect(restartConfirmed: true) }
+                .buttonStyle(CarrierActionStyle(prominent: false)).disabled(model.busy)
+            if let v = model.verification, !v.confirmed {
+                Label(v.title, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Text(v.guidance).font(.caption).foregroundStyle(.secondary)
+            }
             if let v = model.verifiedReceipt {
                 Label(v.isRestore ? "已恢复出厂配置" : "安装已确认", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
@@ -383,7 +402,7 @@ struct ForceFlashView: View {
                             .padding(.horizontal, 8).padding(.vertical, 3).background(.red, in: Capsule())
                         Text("强刷模式 · 高级").font(.headline)
                     }
-                    Text("27.0–27.21 已实测可替换配置；27.2 / 27.3 待测。").font(.caption).foregroundStyle(.secondary)
+                    Text("整包安装走官方 InstallationProxy。系统版本是否接受替换，以写入后回读和重启后验证为准。").font(.caption).foregroundStyle(.secondary)
                 }
 
                 Section("目标配置文件") {

@@ -1,6 +1,7 @@
 import Foundation
 import IDevice
 import Darwin
+import ZIPFoundation
 
 /// All FFI calls run on AppModel's serial worker, never on the UI thread.
 final class DeviceTransport {
@@ -111,7 +112,28 @@ final class DeviceTransport {
         }
     }
 
+    /// 官方 .ipcc 安装：先打成 zip 归档，再把归档文件写进 PublicStaging。
+    /// InstallationProxy 只接受归档文件路径；以前把 Payload 目录本身当安装源，
+    /// 系统虽然回 Complete，却什么也没装——这就是「已发送、重启后毫无变化」的根因。
     func install(files: [(String, Data)], selector: String, beforeDispatch: () throws -> Void) throws {
+        let archiveURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CarrierSelector-\(UUID().uuidString).ipcc")
+        defer { try? FileManager.default.removeItem(at: archiveURL) }
+        do {
+            let archive = try Archive(url: archiveURL, accessMode: .create)
+            for (relative, data) in files {
+                try archive.addEntry(with: "Payload/\(selector)/\(relative)", type: .file,
+                                     uncompressedSize: Int64(data.count), compressionMethod: .deflate,
+                                     provider: { position, size in
+                                         let start = Int(position)
+                                         return data.subdata(in: start..<min(start + size, data.count))
+                                     })
+            }
+        } catch {
+            throw CarrierError.message("无法生成 ipcc 归档：\(error.localizedDescription)")
+        }
+        let payload = try Data(contentsOf: archiveURL)
+
         var afc: OpaquePointer?
         try Self.check(afc_client_connect_rsd(adapter, handshake, &afc), operation: "AFC")
         defer { if let afc { afc_client_free(afc) } }
@@ -122,34 +144,21 @@ final class DeviceTransport {
         let staging = "/PublicStaging/CarrierSelector-\(UUID().uuidString).ipcc"
         // PublicStaging may already exist. Only this shared parent tolerates an EEXIST.
         if let error = afc_make_directory(afc, "/PublicStaging") { idevice_error_free(error) }
-        try Self.check(afc_make_directory(afc, staging), operation: "Подготовка пакета")
         defer {
             if let error = afc_remove_path_and_contents(afc, staging) { idevice_error_free(error) }
         }
-        let root = staging + "/Payload/" + selector
-        var directories = Set<String>()
-        func mkdir(_ path: String) throws {
-            guard path != staging, !directories.contains(path) else { return }
-            try mkdir((path as NSString).deletingLastPathComponent)
-            try Self.check(afc_make_directory(afc, path), operation: "Подготовка каталогов")
-            directories.insert(path)
-        }
-        try mkdir(root)
-        for (relative, data) in files {
-            let destination = root + "/" + relative
-            try mkdir((destination as NSString).deletingLastPathComponent)
-            var file: OpaquePointer?
-            try Self.check(afc_file_open(afc, destination, AfcWrOnly, &file), operation: "Передача профиля")
-            do {
-                try data.withUnsafeBytes { buffer in
-                    try Self.check(afc_file_write(file, buffer.bindMemory(to: UInt8.self).baseAddress, data.count), operation: "Передача профиля")
-                }
-            } catch {
-                if let error = afc_file_close(file) { idevice_error_free(error) }
-                throw error
+        var file: OpaquePointer?
+        try Self.check(afc_file_open(afc, staging, AfcWrOnly, &file), operation: "Подготовка пакета")
+        do {
+            try payload.withUnsafeBytes { buffer in
+                try Self.check(afc_file_write(file, buffer.bindMemory(to: UInt8.self).baseAddress, payload.count), operation: "Передача профиля")
             }
-            try Self.check(afc_file_close(file), operation: "Завершение передачи")
+        } catch {
+            if let error = afc_file_close(file) { idevice_error_free(error) }
+            throw error
         }
+        try Self.check(afc_file_close(file), operation: "Завершение передачи")
+
         let optionsXML = try PropertyListSerialization.data(fromPropertyList: ["PackageType": "CarrierBundle"], format: .xml, options: 0)
         var options: UnsafeMutableRawPointer?
         optionsXML.withUnsafeBytes { bytes in
@@ -160,5 +169,13 @@ final class DeviceTransport {
         try beforeDispatch()
         // Deliberately one attempt. A lost response is not proof of failure.
         try Self.check(installation_proxy_install(installer, staging, options), operation: "Отправка IPCC")
+    }
+
+    /// 让 iPhone 重启，让新装入的运营商包真正被 CommCenter 加载。
+    func restartDevice() throws {
+        var client: OpaquePointer?
+        try Self.check(diagnostics_relay_client_connect_rsd(adapter, handshake, &client), operation: "Диагностика")
+        defer { if let client { diagnostics_relay_client_free(client) } }
+        try Self.check(diagnostics_relay_client_restart(client), operation: "Перезагрузка")
     }
 }

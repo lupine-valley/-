@@ -61,7 +61,8 @@ enum EmbeddedCarrierLibrary {
     /// 合成安装文件列表：相对路径 → 数据。目录名由调用方的 selector 决定。
     static func compose(template: EmbeddedCarrierTemplate,
                         showSA: Bool,
-                        version: String = "73.0") throws -> [(String, Data)] {
+                        version: String = "73.0",
+                        bundleID: String? = nil) throws -> [(String, Data)] {
         guard let url = ipccURL else { throw EmbeddedCarrierError.missingResource("CarrierLab.ipcc") }
         guard let templatePlist = templateURL(plmn: template.plmn) else {
             throw EmbeddedCarrierError.missingResource("\(template.plmn).plist")
@@ -142,7 +143,9 @@ enum EmbeddedCarrierLibrary {
         files["carrier.plist"] = carrierData
 
         var info = plistDict(files["Info.plist"]) ?? [:]
-        info["CFBundleIdentifier"] = template.identifier
+        // 必须沿用这张 SIM 当前绑定的 bundle 标识，否则系统会把它当成另一个包，
+        // 装进去也不会被这张卡使用（表现为「提示已写入，重启后毫无变化」）。
+        info["CFBundleIdentifier"] = bundleID ?? template.identifier
         info["CFBundleName"] = template.displayName
         info["CFBundleVersion"] = version
         info["CFBundleShortVersionString"] = version + ".0"
