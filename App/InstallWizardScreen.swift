@@ -415,7 +415,7 @@ struct FlashConfirmSheet: View {
                 }
                 Section {
                     Button("强制刷入", role: .destructive) {
-                        for line in lines { model.flash(profile: profile, line: line) }
+                        model.flash(profile: profile, lines: lines)
                         dismiss()
                     }
                     .buttonStyle(CarrierActionStyle())

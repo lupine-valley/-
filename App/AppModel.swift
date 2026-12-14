@@ -405,60 +405,64 @@ final class AppModel: ObservableObject {
     ///   2. force=true 时不比较版本高低、不要求必须在同配置上升级，直接覆盖；
     ///   3. 读到 IMSI/ICCID（selector 非空）时按真实 selector 写；空白灰卡读不到时，
     ///      用配置 bundle 标识构造占位 selector 强行写入——这正是"空白灰卡也能刷"的关键。
-    func flash(profile: FlashProfile, line: SIMLine, force: Bool = true) {
-        guard let expectedDevice = device, !receiptUnreadable,
+    func flash(profile: FlashProfile, lines: [SIMLine], force: Bool = true) {
+        guard let expectedDevice = device, !receiptUnreadable, !lines.isEmpty,
               begin("正在准备 \(profile.displayName) 强刷包…") else { return }
         verifiedReceipt = nil; verification = nil; installReport = nil
         // 强刷允许覆盖上一次回执：不清掉就会卡在"请先验证上一次"。
         if receipt != nil { receipt = nil }
         let recordURL = receiptURL
         worker.async {
-            var pending: InstallReceipt?
-            var reported: String?
+            var lastReceipt: InstallReceipt?
+            var lastReported: String?
+            var written = 0
             do {
                 let files = try FlashProfileLibrary.files(for: profile)
                 try PairingStore.withFile { pairing in
                     let connection = try DeviceTransport(pairingURL: pairing)
                     let current = try connection.snapshot()
-                    guard current.udid == expectedDevice.udid,
-                          let actualLine = current.lines.first(where: { $0.id == line.id }) else {
-                        throw CarrierError.message("设备或 SIM 已变化，请重新读取本机信息。")
+                    guard current.udid == expectedDevice.udid else {
+                        throw CarrierError.message("设备已变化，请重新读取本机信息。")
                     }
-                    // 优先用系统识别出的真实 selector；空白灰卡读不到 IMSI/ICCID 时，
-                    // 用配置 bundle 标识拼一个占位 selector 强行安装，绕过精确匹配校验。
-                    let selector = actualLine.selector ?? (profile.bundleID + "_ID-_ID-.bundle")
-                    let targetVersion = profile.version
-                    try connection.install(files: files, selector: selector) {
-                        let record = InstallReceipt(deviceHash: Self.hash(current.udid), selectorHash: Self.hash(selector),
-                                                    targetID: profile.bundleID, targetVersion: targetVersion,
-                                                    previousID: actualLine.bundleID, previousVersion: actualLine.version,
-                                                    date: Date(), operation: "forceFlash")
-                        try FileManager.default.createDirectory(at: recordURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                        try JSONEncoder().encode(record).write(to: recordURL, options: [.atomic, .completeFileProtection])
-                        pending = record
+                    for targetLine in lines {
+                        guard let actualLine = current.lines.first(where: { $0.id == targetLine.id }) else { continue }
+                        // 优先用系统识别出的真实 selector；空白灰卡读不到 IMSI/ICCID 时，
+                        // 用配置 bundle 标识拼一个占位 selector 强行写入，绕过精确匹配校验。
+                        let selector = actualLine.selector ?? (profile.bundleID + "_ID-_ID-.bundle")
+                        let targetVersion = profile.version
+                        try connection.install(files: files, selector: selector) {
+                            let record = InstallReceipt(deviceHash: Self.hash(current.udid), selectorHash: Self.hash(selector),
+                                                        targetID: profile.bundleID, targetVersion: targetVersion,
+                                                        previousID: actualLine.bundleID, previousVersion: actualLine.version,
+                                                        date: Date(), operation: "forceFlash")
+                            try FileManager.default.createDirectory(at: recordURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                            try JSONEncoder().encode(record).write(to: recordURL, options: [.atomic, .completeFileProtection])
+                            lastReceipt = record
+                        }
+                        written += 1
+                        lastReported = (try? connection.snapshot())?.lines.first(where: { $0.id == targetLine.id })?.version
                     }
-                    reported = (try? connection.snapshot())?.lines.first(where: { $0.id == line.id })?.version
                 }
-                let sent = pending
-                let seen = reported
+                guard written > 0 else { throw CarrierError.message("目标 SIM 已变化，请重新读取本机信息。") }
+                let sent = lastReceipt
+                let seen = lastReported
                 DispatchQueue.main.async {
                     self.receipt = sent
                     self.installReport = seen
                     if profile.needsRestart {
-                        self.finish("\(profile.displayName) 已写入。请重启 iPhone 后再点「验证」，配置才会生效。")
+                        self.finish("\(profile.displayName) 已写入 \(written) 张卡。请重启 iPhone 后再点「验证」，配置才会生效。")
                     } else {
-                        self.finish("\(profile.displayName) 已写入完成，无需重启即生效；iPhone 重启后会回到原生配置。")
+                        self.finish("\(profile.displayName) 已写入 \(written) 张卡，无需重启即生效；iPhone 重启后会回到原生配置。")
                     }
                     self.events.send(OperationEvent(title: profile.displayName + " · 一键强刷",
-                                                    detail: "已强制写入 · \(profile.needsRestart ? "重启后验证" : "即刷即用，重启后失效")",
+                                                    detail: "已强制写入 \(written) 张卡 · \(profile.needsRestart ? "重启后验证" : "即刷即用，重启后失效")",
                                                     date: Date(),
-                                                    context: sent.map { OperationContext(receipt: $0, line: line) }))
+                                                    context: sent.map { OperationContext(receipt: $0, line: lines[0]) }))
                 }
             } catch {
-                let uncertain = pending
                 DispatchQueue.main.async {
-                    self.receipt = uncertain
-                    self.finish(uncertain == nil ? "强刷未开始" : "结果未确认，请重启后检查", error: error)
+                    self.receipt = lastReceipt
+                    self.finish(written == 0 ? "强刷未开始" : "部分写入未完成，请重启后检查", error: error)
                 }
             }
         }
