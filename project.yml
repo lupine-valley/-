@@ -58,6 +58,9 @@ targets:
         CFBundleDisplayName: 18PM5G
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # 与用户汉化包保持一致：名称用 18PM5G，并显式声明只有简体中文本地化
+        CFBundleName: 18PM5G
+        CFBundleLocalizations: [zh-Hans]
         BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).pairing.*"]
         UIBackgroundModes: [processing]
         NSBonjourServices: [_remotepairing-pairable-host._tcp]
@@ -69,6 +72,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.carrierselector.ios
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # 用户原包里带了各尺寸 AppIcon*.png，这里一并打进去，保持外观一致
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         CODE_SIGN_STYLE: Automatic
         SWIFT_OBJC_BRIDGING_HEADER: App/CarrierSelector-Bridging-Header.h
 schemes:
