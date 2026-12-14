@@ -22,9 +22,9 @@ defaults:
 jobs:
   build:
     name: Test and build IPA
-    # Needs an image with an Xcode that ships the iOS 26 SDK. macos-latest tracks the
-    # newest stable image; pin a concrete label here if you need reproducibility.
-    runs-on: macos-latest
+    # arm64 (macos-latest) runners have been unavailable due to capacity constraints.
+    # The Intel image builds the same arm64 IPA via generic/platform=iOS cross-compile.
+    runs-on: macos-15-intel
     timeout-minutes: 40
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
