@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// 安装配置：AirIPCC 式步骤二 / 三 / 四。
 /// 能力层用内置 CarrierLab，显示层用国行模板，整包交给 InstallationProxy。
@@ -20,6 +21,9 @@ struct InstallWizardScreen: View {
     @ViewState private var targetSlot = 0
     @ViewState private var confirm = false
     @ViewState private var localError: String?
+    @ViewState private var importing = false
+    @ViewState private var importError: String?
+    @ViewState private var deletingPairing = false
 
     private var lines: [SIMLine] { model.device?.lines ?? [] }
 
@@ -58,6 +62,27 @@ struct InstallWizardScreen: View {
             } message: {
                 Text("将把 \(targetTemplate.displayName) 的 CarrierLab 整包写入 \(targetLine?.maskedIdentity ?? "当前 SIM")，重启后生效。")
             }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+                do {
+                    guard let url = try result.get().first else { return }
+                    let accessible = url.startAccessingSecurityScopedResource()
+                    defer { if accessible { url.stopAccessingSecurityScopedResource() } }
+                    let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                    guard size <= 2_000_000 else { throw CarrierError.message("配对文件超过 2 MB，请确认选的是 pairing 文件。") }
+                    try PairingStore.save(Data(contentsOf: url))
+                    model.pairingChanged()
+                } catch { importError = error.localizedDescription }
+            }
+            .alert("配对文件", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+                Button("知道了", role: .cancel) { importError = nil }
+            } message: { Text(importError ?? "") }
+            .alert("移除配对文件？", isPresented: $deletingPairing) {
+                Button("移除", role: .destructive) {
+                    do { try PairingStore.delete(); model.pairingChanged() }
+                    catch { importError = error.localizedDescription }
+                }
+                Button("取消", role: .cancel) {}
+            } message: { Text("下次连接前需要重新导入或创建配对文件。") }
             .task {
                 await loopback.refresh()
                 if card1IMSI.isEmpty { card1IMSI = lines.first?.imsi ?? "" }
@@ -106,10 +131,36 @@ struct InstallWizardScreen: View {
                 Text("已连接 \(device.product) · \(device.version) · \(device.lines.count) 张卡")
                     .font(.caption).foregroundStyle(.secondary)
             }
+
+            HStack(spacing: 8) {
+                Image(systemName: model.hasPairing ? "key.fill" : "key.slash")
+                    .foregroundStyle(model.hasPairing ? Color.green : Color.orange)
+                Text(model.hasPairing ? "配对文件已就绪" : "尚未导入配对文件 · 不导入无法读写本机")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+            }
+            Button { importing = true } label: {
+                Label(model.hasPairing ? "更换配对文件" : "导入配对文件", systemImage: "square.and.arrow.down.on.square")
+            }
+            .buttonStyle(CarrierActionStyle(prominent: !model.hasPairing))
+            .disabled(model.busy)
+            if PairingSupport.canCreate(onMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion) {
+                Button { model.startAutomaticPairing() } label: {
+                    Label("在设备上自动创建配对", systemImage: "link.badge.plus")
+                }
+                .buttonStyle(CarrierActionStyle(prominent: false))
+                .disabled(model.busy)
+            }
+            if model.hasPairing {
+                Button(role: .destructive) { deletingPairing = true } label: {
+                    Label("移除配对文件", systemImage: "trash")
+                }
+                .disabled(model.busy)
+            }
         } header: {
             Text("① 网络通道 · 外部回环")
         } footer: {
-            Text("外部 LocalDevVPN 打通 \(LoopbackManager.iface):\(LoopbackManager.devicePort) 后，这里显示已连接。")
+            Text("先导入配对文件，再打开 LocalDevVPN 打通 \(LoopbackManager.iface):\(LoopbackManager.devicePort)，然后点「读本机信息」。")
         }
     }
 
