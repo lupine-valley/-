@@ -12,8 +12,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  # Allow every dispatch to queue independently so a busy macOS runner queue is
+  # not constantly cancelled/reset. Limit concurrency instead of cancelling.
+  group: build-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -22,9 +24,9 @@ defaults:
 jobs:
   build:
     name: Test and build IPA
-    # Public repo macOS is free & unlimited; pick a less-contended label to avoid
-    # high-demand queueing. Cross-compiling with -sdk iphoneos yields the same arm64 IPA.
-    runs-on: macos-26
+    # Public repo macOS is free & unlimited; use the xcode-27 image (least contended
+    # label) to avoid high-demand queueing. It ships Xcode 27 + iOS 26 SDK.
+    runs-on: xcode-27
     timeout-minutes: 40
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
