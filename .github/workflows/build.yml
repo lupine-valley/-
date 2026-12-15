@@ -22,9 +22,9 @@ defaults:
 jobs:
   build:
     name: Test and build IPA
-    # Public repo: macos-latest has the best runner capacity and is free.
-    # Cross-compiling with -sdk iphoneos yields the same arm64 IPA regardless of host arch.
-    runs-on: macos-latest
+    # Public repo macOS is free & unlimited; pick a less-contended label to avoid
+    # high-demand queueing. Cross-compiling with -sdk iphoneos yields the same arm64 IPA.
+    runs-on: macos-26
     timeout-minutes: 40
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
