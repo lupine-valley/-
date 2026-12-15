@@ -15,12 +15,10 @@ test -d "$app_path/Library.momd"
 mkdir -p "$app_path/zh-Hans.lproj"
 cp Resources/zh-Hans.lproj/Localizable.strings "$app_path/zh-Hans.lproj/Localizable.strings"
 test -s "$app_path/zh-Hans.lproj/Localizable.strings"
-# External-loopback-only build: the in-app TunnelProv packet-tunnel extension was removed.
-# Assert no VPN extension is embedded so a free Apple ID can sign the app.
-if [ -d "$app_path/PlugIns" ]; then
-  echo "Unexpected PlugIns directory: external-loopback build must embed no extension" >&2
-  exit 1
-fi
+# Optional builtin loopback: the in-app TunnelProv packet-tunnel extension must be
+# embedded so the "内置回环" mode can start a local 10.7.0.1/32 reflection tunnel.
+test -f "$app_path/PlugIns/TunnelProv.appex/Info.plist"
+test -f "$app_path/PlugIns/TunnelProv.appex/TunnelProv"
 package_dir=$(mktemp -d "$PWD/build/package.XXXXXX")
 trap 'rm -rf "$package_dir"' EXIT
 mkdir -p "$package_dir/Payload"

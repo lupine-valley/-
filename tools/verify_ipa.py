@@ -57,9 +57,11 @@ def main(path):
         native = json.loads(archive.read(prefix + "native-profiles.json"))
         assert native['families'] and set(native['supportedSIMs']) == {p['path'] for p in profiles}, "Missing stock profile mapping"
         assert json.loads(archive.read(prefix + "models.json")), "Missing supported models"
-        # External-loopback-only build: no embedded VPN extension, so a free Apple ID can sign.
-        assert not any(name.startswith(prefix + "PlugIns/") for name in names), \
-            "External-loopback build must not embed a packet-tunnel extension"
+        # Optional builtin loopback: the packet-tunnel extension must be embedded.
+        assert prefix + "PlugIns/TunnelProv.appex/Info.plist" in names, \
+            "Missing builtin loopback tunnel extension Info.plist"
+        assert prefix + "PlugIns/TunnelProv.appex/TunnelProv" in names, \
+            "Missing builtin loopback tunnel provider executable"
         assert any(name.startswith(prefix + "zh-Hans.lproj/") for name in names), "Missing zh-Hans localization"
         print("IPA verified: physical arm64 iOS 26.0+, matching Info.plist and Mach-O, resources present")
 
