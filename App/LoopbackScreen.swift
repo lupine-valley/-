@@ -41,7 +41,7 @@ struct LoopbackScreen: View {
                 Text(loopback.mode.detail)
             }
 
-            Section("回环方式") {
+            Section {
                 Picker("回环方式", selection: $loopback.mode) {
                     ForEach(TunnelMode.allCases) { mode in
                         Text(mode.title).tag(mode)
@@ -49,6 +49,8 @@ struct LoopbackScreen: View {
                 }
                 .pickerStyle(.segmented)
                 Text(loopback.mode.detail).font(.footnote).foregroundStyle(.secondary)
+            } header: {
+                Text("回环方式")
             } footer: {
                 Text("默认「外部回环」，不占用 iOS 唯一的 VPN 通道。切换到「内置回环」会由本 App 启动自带隧道，无需外部工具。")
             }

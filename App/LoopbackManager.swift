@@ -87,8 +87,8 @@ final class LoopbackManager: ObservableObject {
                     self.activeRoute = connection.status == .connected
                         ? "内置回环（隧道已连接）" : "内置回环（未连接）"
                 }
-                if connection.status == .disconnected, let error = connection.error {
-                    self.lastError = error.localizedDescription
+                if connection.status == .disconnected && self.lastError == nil {
+                    self.lastError = "内置隧道已断开"
                 }
             }
         }
@@ -254,7 +254,7 @@ final class LoopbackManager: ObservableObject {
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }
             status = target.connection.status
-            lastError = target.connection.error?.localizedDescription
+            lastError = nil
             if target.connection.status != .connected && lastError == nil {
                 lastError = "内置隧道未能启动：当前签名证书可能缺少 NetworkExtension(packet-tunnel-provider) 权限，请改用外部回环。"
             }
