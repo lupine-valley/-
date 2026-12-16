@@ -1,0 +1,27 @@
+name: Build Theme Dylib
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macOS runner label'
+        required: false
+        default: 'macos-latest'
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile arm64 dylib
+        run: |
+          clang -target arm64-apple-ios13.0 \
+            -isysroot $(xcrun --sdk iphoneos --show-sdk-path) \
+            -dynamiclib -fobjc-arc -O2 \
+            -framework UIKit -framework Foundation \
+            Tweak/Theme18PM5G.m -o libTheme18PM5G.dylib
+          ldid -S libTheme18PM5G.dylib || true
+          ls -la libTheme18PM5G.dylib
+          file libTheme18PM5G.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: theme-dylib
+          path: libTheme18PM5G.dylib
