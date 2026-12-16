@@ -7,6 +7,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macOS runner label'
+        required: false
+        default: 'xcode-27'
 
 permissions:
   contents: read
@@ -26,7 +31,7 @@ jobs:
     name: Test and build IPA
     # Public repo macOS is free & unlimited; use the xcode-27 image (least contended
     # label) to avoid high-demand queueing. It ships Xcode 27 + iOS 26 SDK.
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 40
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
