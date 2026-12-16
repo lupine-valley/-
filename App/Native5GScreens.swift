@@ -290,7 +290,7 @@ struct Native5GCatalogScreen: View {
 
 // MARK: - 第三个 tab：帮助
 struct Native5GHelpScreen: View {
-    @ViewState<Int> private var route: Int? = nil
+    @ViewState<Int?> private var route: Int? = nil
     var body: some View {
         NavigationStack {
             List {
@@ -318,7 +318,7 @@ struct Native5GHelpScreen: View {
             .carrierScreen()
             .navigationTitle("帮助")
             .navigationBarTitleDisplayMode(.large)
-            .navigationDestination(item: $route) { r in N5HelpDetailScreen(route: r) }
+            .navigationDestination(item: $route) { (r: Int) in N5HelpDetailScreen(route: r) }
         }
     }
 }

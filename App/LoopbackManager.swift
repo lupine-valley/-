@@ -248,7 +248,7 @@ final class LoopbackManager: ObservableObject {
                 target.isEnabled = true
                 try await Self.save(target)
             }
-            target.connection.startVPNTunnel()
+            try? target.connection.startVPNTunnel()
             for _ in 0..<20 {
                 if target.connection.status == .connected { break }
                 try? await Task.sleep(nanoseconds: 250_000_000)
@@ -272,7 +272,7 @@ final class LoopbackManager: ObservableObject {
         busy = true
         defer { busy = false }
         do {
-            if let existing = try await installedManager(createIfMissing: false) {
+            if installed, let existing = try? await installedManager(createIfMissing: false) {
                 try await Self.remove(existing)
             }
             manager = nil
