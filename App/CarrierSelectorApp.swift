@@ -12,10 +12,9 @@ struct CarrierSelectorApp: App {
     var body: some Scene {
         WindowGroup {
             TabView(selection: $model.selectedTab) {
-                HomeScreen().tabItem { Label("一键", systemImage: "bolt.fill") }.tag(AppTab.home)
-                InstallWizardScreen().id(model.installationNavigationID).tabItem { Label("安装配置", systemImage: "square.and.arrow.down") }.tag(AppTab.installation)
-                ProfilesScreen().id(model.profilesNavigationID).tabItem { Label("配置目录", systemImage: "square.grid.2x2") }.tag(AppTab.profiles)
-                GuideScreen().tabItem { Label("帮助", systemImage: "questionmark.circle") }.tag(AppTab.help)
+                Native5GHomeScreen().tabItem { Label("原生5G", systemImage: "antenna.radiowaves.left.and.right") }.tag(AppTab.home)
+                Native5GCatalogScreen().id(model.profilesNavigationID).tabItem { Label("原生5G 配置", systemImage: "square.grid.2x2") }.tag(AppTab.profiles)
+                Native5GHelpScreen().tabItem { Label("帮助", systemImage: "questionmark.circle") }.tag(AppTab.help)
             }
             .tint(CarrierStyle.accent)
             .environmentObject(model)

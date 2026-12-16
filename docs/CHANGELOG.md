@@ -1,5 +1,13 @@
 # 变更版本记录
 
+## 2.03（极速IPCC 原生5G 重设计 UI）
+- 版本按迭代规则从 2.02 递增到 2.03；底层仍为用户汉化底包 `18PM5G-2.0-base.zip` 的同源源码工程，不换底、不注入 dylib。
+- 视觉沿用 18PM5G 2.0：`systemGroupedBackground` 浅灰底、`insetGrouped` 白色分组卡、`systemBlue` 强调色、大标题导航、`CarrierActionStyle` 蓝色胶囊主按钮。
+- 三个 tab 改为「原生5G / 原生5G 配置 / 帮助」；18PM5G 原功能页（一键 hero、四步流程、六区块工作台、配置目录原筛选）从入口摘除，源码保留但不再展示。
+- 极速IPCC168 1.70.11 功能全集落地为 `App/Native5GScreens.swift`：三层写入（通道/能力层/设备级）、8 层审计与 6/8→8/8 进度、四键 4/4 True、九组能力键编辑、卡1/卡2/双卡都写、编辑卡信息与重新识别、重载蜂窝、重启并重新验证、清除已刷文件、恢复归属运营商文件、技术报告、日志、配置详情与收藏、MNC 指南与 PackPool。
+- 写入能力直接复用同源底层 `AppModel.flash / connect / rebootDevice / clearFlashedFiles / restoreStock / startDiagnostics` 与 `FlashProfileLibrary` 内置 6 个已签名 .ipcc，不是纯 UI 模拟。
+- 产物版本随 MARKETING_VERSION=2.03。
+
 ## 2.02（内置回环 VPN · 免激活码）
 - 版本按迭代规则从 2.01 递增到 2.02；无激活码、无授权校验，安装后直接使用。
 - 从本仓库同源历史恢复 `TunnelProv` packet-tunnel 扩展（MIT 工程自有源码），恢复 `NETunnelProviderManager` 隧道管理；扩展反射 10.7.0.1/32 提供本地回环，无需外部 VPN 工具。

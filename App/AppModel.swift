@@ -501,7 +501,7 @@ final class AppModel: ObservableObject {
     }
     func showInstallation() {
         installationNavigationID = UUID()
-        selectedTab = .installation
+        selectedTab = .home
     }
     func choose(_ profile: CarrierProfile) {
         selectedProfile = profile
