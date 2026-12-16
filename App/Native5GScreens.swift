@@ -283,7 +283,7 @@ struct Native5GCatalogScreen: View {
             .carrierScreen()
             .navigationTitle("原生5G 配置")
             .navigationBarTitleDisplayMode(.large)
-            .navigationDestination(item: $detail) { p in N5ProfileScreen(profile: p) }
+            .navigationDestination(item: $detail) { (p: FlashProfile) in N5ProfileScreen(profile: p) }
         }
     }
 }
