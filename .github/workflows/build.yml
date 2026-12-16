@@ -11,7 +11,7 @@ on:
       runner:
         description: 'macOS runner label'
         required: false
-        default: 'xcode-27'
+        default: 'macos-latest'
 
 permissions:
   contents: read
@@ -29,9 +29,9 @@ defaults:
 jobs:
   build:
     name: Test and build IPA
-    # Public repo macOS is free & unlimited; use the xcode-27 image (least contended
-    # label) to avoid high-demand queueing. It ships Xcode 27 + iOS 26 SDK.
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    # Public repo macOS is free; macos-latest is macOS 26 Arm64 (Xcode 26 / iOS 26 SDK)
+    # and has the largest runner pool. xcode-27 is kept as an alternate label.
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 40
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
